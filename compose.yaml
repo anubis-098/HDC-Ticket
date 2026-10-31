@@ -1,0 +1,83 @@
+name: cj-ticket
+services:
+  postgres:
+    image: postgres:17.6-alpine
+    networks:
+      - helpdesk
+    environment:
+      POSTGRES_USER: ${POSTGRES_USER:-helpdesk}
+      POSTGRES_DB: ${POSTGRES_DB:-helpdesk}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?Set POSTGRES_PASSWORD in .env}
+    volumes:
+      - postgres_data:/var/lib/postgresql/data
+    healthcheck:
+      test:
+        [CMD-SHELL, 'pg_isready -U "$${POSTGRES_USER}" -d "$${POSTGRES_DB}"']
+      interval: 10s
+      timeout: 5s
+      retries: 10
+    restart: unless-stopped
+    mem_limit: 512m
+    logging: &logging
+      driver: json-file
+      options:
+        max-size: 10m
+        max-file: '3'
+  api:
+    networks:
+      helpdesk:
+        aliases:
+          - api
+    build:
+      context: .
+      dockerfile: apps/api/Dockerfile
+    environment:
+      DATABASE_URL: ${DATABASE_URL:?Set DATABASE_URL using postgres hostname}
+      API_PORT: 3000
+      # Include the host's current LAN address so browser requests from another device pass CORS.
+      APP_ORIGINS: ${APP_ORIGINS:-http://localhost:3000,http://127.0.0.1:3000,http://10.84.188.254:3000,http://10.84.189.4:3000}
+      SESSION_COOKIE_SECURE: ${SESSION_COOKIE_SECURE:-false}
+      IT_JWT_SECRET: ${IT_JWT_SECRET:-cjl-ticket-local-development-jwt-secret-change-me}
+    depends_on:
+      postgres:
+        condition: service_healthy
+    healthcheck:
+      test:
+        [
+          CMD,
+          node,
+          -e,
+          "fetch('http://127.0.0.1:3000/api/v1/health').then(r=>process.exit(r.ok?0:1)).catch(()=>process.exit(1))",
+        ]
+      interval: 15s
+      timeout: 10s
+      retries: 5
+      start_period: 30s
+    restart: unless-stopped
+    mem_limit: 512m
+    logging: *logging
+  nginx:
+    networks:
+      - helpdesk
+    build:
+      context: .
+      dockerfile: apps/web/Dockerfile
+    ports:
+      # Listen on all host interfaces so other devices on the same LAN can connect.
+      - '${WEB_BIND_ADDRESS:-0.0.0.0}:${WEB_PORT:-3000}:8080'
+    depends_on:
+      api:
+        condition: service_healthy
+    healthcheck:
+      test: [CMD-SHELL, 'wget -q -O /dev/null http://127.0.0.1:8080/']
+      interval: 15s
+      timeout: 5s
+      retries: 5
+    restart: unless-stopped
+    mem_limit: 128m
+    logging: *logging
+volumes:
+  postgres_data:
+networks:
+  helpdesk:
+    driver: bridge

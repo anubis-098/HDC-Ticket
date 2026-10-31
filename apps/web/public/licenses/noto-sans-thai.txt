@@ -1,0 +1,8 @@
+Get-Content : Cannot find path 'D:\Code\CJ-Ticket\node_modules\@fontsource\noto-sans-thai\LICENSE' because it does not 
+exist.
+At line:2 char:1
++ Get-Content node_modules/@fontsource/noto-sans-thai/LICENSE -Raw
++ ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+    + CategoryInfo          : ObjectNotFound: (D:\Code\CJ-Tick...ns-thai\LICENSE:String) [Get-Content], ItemNotFoundEx 
+   ception
+    + FullyQualifiedErrorId : PathNotFound,Microsoft.PowerShell.Commands.GetContentCommand

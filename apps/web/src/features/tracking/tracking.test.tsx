@@ -1,0 +1,57 @@
+import { fireEvent, render, screen } from '@testing-library/react';
+import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
+import { createMemoryRouter, RouterProvider } from 'react-router-dom';
+import { afterEach, describe, expect, it, vi } from 'vitest';
+import TrackingPage from '@/pages/TrackingPage';
+
+afterEach(() => { vi.unstubAllGlobals(); sessionStorage.clear(); });
+const department = { id: 'dep', name: 'Inventory Fresh', unit: 'Fresh Food', site: 'CDC' };
+const ticket = { id: 'ticket', ticketNumber: 'CJL-000123', title: 'เครื่องพิมพ์ใช้งานไม่ได้', status: 'NEW_TASK', priority: 'HIGH', requesterName: 'ผู้แจ้งทดสอบ', createdAt: '2026-10-16T01:00:00Z', assignee: null };
+
+describe('department tracking', () => {
+  it('selects a department, shows ordered status tables and opens ticket chat', async () => {
+    const messages = [{ id: 'first', senderName: 'เจ้าหน้าที่ IT', message: 'กำลังตรวจสอบครับ', isStaff: true, image: null, createdAt: '2026-10-16T01:00:00Z' }];
+    const requests: { url: string; body: Record<string, string> }[] = [];
+    vi.stubGlobal('fetch', vi.fn(async (url: string, init?: RequestInit) => {
+      let result: unknown;
+      if (url.includes('/public/sites')) result = [{ id: 'site', name: 'CDC' }];
+      else if (url.includes('/public/business-units')) result = [{ id: 'unit', name: 'Fresh Food' }];
+      else if (url.includes('/public/departments')) result = [{ id: 'dep', name: 'Inventory Fresh' }];
+      else if (url.includes('/messages')) {
+        if (init?.method === 'POST') {
+          const body = JSON.parse(init.body as string);
+          requests.push({ url, body });
+          messages.push({ id: 'new', senderName: body.senderName, message: body.message, isStaff: false, image: null, createdAt: '2026-10-16T02:00:00Z' });
+          result = { id: 'new' };
+        } else result = { messages, next: null };
+      } else if (url.includes('/tickets/ticket')) result = { ...ticket, department, description: 'กระดาษติด', categoryPath: 'อุปกรณ์ / เครื่องพิมพ์', attachments: [], pendingReason: null, resolution: null };
+      else {
+        const status = new URL(url, 'http://localhost').searchParams.get('status');
+        result = { department, items: status === 'NEW_TASK' ? [ticket] : [], total: status === 'NEW_TASK' ? 1 : 0, pageSize: 20 };
+      }
+      return new Response(JSON.stringify(result), { status: 200 });
+    }));
+    const router = createMemoryRouter(['track', 'track/:departmentId', 'track/:departmentId/:ticketId'].map((path) => ({ path, Component: TrackingPage })), { initialEntries: ['/track'] });
+    render(<QueryClientProvider client={new QueryClient({ defaultOptions: { queries: { retry: false } } })}><RouterProvider router={router} /></QueryClientProvider>);
+    await screen.findByRole('option', { name: 'CDC' });
+    fireEvent.change(screen.getByLabelText('พื้นที่'), { target: { value: 'site' } });
+    await screen.findByRole('option', { name: 'Fresh Food' });
+    await screen.findByRole('option', { name: 'Inventory Fresh' });
+    fireEvent.change(screen.getByLabelText('แผนก'), { target: { value: 'dep' } });
+    fireEvent.change(screen.getByLabelText('หน่วยงาน'), { target: { value: 'unit' } });
+    fireEvent.click(screen.getByRole('button', { name: 'ดูงานของแผนก' }));
+    expect(await screen.findByText('New Task')).toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: 'ทั้งหมด' })).not.toBeInTheDocument();
+    const headings = screen.getAllByRole('heading', { level: 2 }).map((node) => node.textContent);
+    expect(headings.indexOf('New Task')).toBeLessThan(headings.indexOf('Closed'));
+    fireEvent.click(await screen.findByRole('link', { name: /CJL-000123/ }));
+    expect(await screen.findByText('กระดาษติด')).toBeInTheDocument();
+    expect(await screen.findByText('กำลังตรวจสอบครับ')).toBeInTheDocument();
+    fireEvent.change(screen.getByLabelText('ชื่อผู้ส่ง'), { target: { value: 'พนักงานทดสอบ' } });
+    fireEvent.change(screen.getByLabelText('ข้อความถึง IT'), { target: { value: 'ขอบคุณครับ' } });
+    fireEvent.click(screen.getByRole('button', { name: 'ส่งข้อความ' }));
+    expect(await screen.findByText('ขอบคุณครับ')).toBeInTheDocument();
+    expect(requests[0]).toMatchObject({ url: '/api/v1/tracking/dep/tickets/ticket/messages', body: { senderName: 'พนักงานทดสอบ', message: 'ขอบคุณครับ' } });
+    expect(requests[0].body.requestId).toMatch(/^[0-9a-f-]{36}$/);
+  });
+});

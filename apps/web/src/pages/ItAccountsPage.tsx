@@ -1,0 +1,359 @@
+import { useState } from 'react';
+import { useQuery, useQueryClient } from '@tanstack/react-query';
+import { Info, Plus, ShieldCheck } from 'lucide-react';
+import { Button } from '@/components/ui/button';
+import { request, me } from '@/features/it/api';
+import { Avatar } from '@/features/it/AccountProfile';
+import { type ItUser, roleLabel } from '@/features/it/types';
+
+type Department = {
+  id: string;
+  name: string;
+  businessUnit: { name: string; site: { name: string } };
+};
+const blank = {
+  employeeId: '',
+  username: '',
+  fullName: '',
+  email: '',
+  departmentId: '',
+  role: 'SUPPORT',
+  password: '',
+  isActive: true,
+};
+export default function ItAccountsPage() {
+  const client = useQueryClient();
+  const identity = useQuery({ queryKey: ['it-me'], queryFn: me });
+  const readOnly = identity.data?.user.role === 'MANAGER';
+  const allowed = identity.data?.user.role === 'ADMIN' || readOnly;
+  const users = useQuery({
+    queryKey: ['it', 'accounts'],
+    queryFn: () => request<ItUser[]>('/accounts'),
+    enabled: allowed,
+  });
+  const departments = useQuery({
+    queryKey: ['it', 'departments'],
+    queryFn: () => request<Department[]>('/departments'),
+    enabled: allowed,
+  });
+  const [form, setForm] = useState(blank);
+  const [editing, setEditing] = useState<string | null>(null);
+  const [open, setOpen] = useState(false);
+  const [busy, setBusy] = useState(false);
+  const [message, setMessage] = useState('');
+  const [resetId, setResetId] = useState('');
+  const [newPassword, setNewPassword] = useState('');
+  async function save(event: React.FormEvent) {
+    event.preventDefault();
+    if (readOnly) return;
+    setBusy(true);
+    setMessage('');
+    try {
+      await request(editing ? `/accounts/${editing}` : '/accounts', {
+        method: 'POST',
+        body: JSON.stringify(form),
+      });
+      await client.invalidateQueries({ queryKey: ['it', 'accounts'] });
+      setOpen(false);
+      setMessage('บันทึกบัญชีเรียบร้อย');
+    } catch (e) {
+      setMessage((e as Error).message);
+    } finally {
+      setBusy(false);
+    }
+  }
+  async function reset(event: React.FormEvent) {
+    event.preventDefault();
+    if (readOnly) return;
+    setBusy(true);
+    try {
+      await request(`/accounts/${resetId}/password`, {
+        method: 'POST',
+        body: JSON.stringify({ password: newPassword }),
+      });
+      setResetId('');
+      setNewPassword('');
+      setMessage('เปลี่ยนรหัสผ่านแล้ว ผู้ใช้ต้องเข้าสู่ระบบใหม่');
+    } catch (e) {
+      setMessage((e as Error).message);
+    } finally {
+      setBusy(false);
+    }
+  }
+  if (!allowed) return <p>หน้านี้สำหรับ Administrator เท่านั้น</p>;
+  return (
+    <>
+      <div className="it-page-head">
+        <div>
+          <span className="it-overline">ACCESS MANAGEMENT</span>
+          <h1>Account</h1>
+          <p>จัดการบัญชีและสิทธิ์การใช้งาน</p>
+        </div>
+        <Button disabled={readOnly}
+          onClick={() => {
+            setEditing(null);
+            setForm(blank);
+            setOpen(true);
+            setMessage('');
+          }}
+        >
+          <Plus size={17} /> สร้าง Account
+        </Button>
+      </div>
+      <div className="account-role-guide">
+        <ShieldCheck size={20} />
+        <span>
+          <b>Administrator</b> ควบคุมทั้งหมด
+        </span>
+        <span>
+          <b>Super Admin</b> จัดการงาน ยกเว้นลบ/ปิด Task และรหัสผ่านผู้อื่น
+        </span>
+        <span>
+          <b>Department</b> ติดตามงานแผนกตนเอง
+        </span>
+      </div>
+      {message && (
+        <p role="status" className="account-notice">
+          {message}
+        </p>
+      )}
+      {users.isError && (
+        <p role="alert">
+          โหลดบัญชีไม่สำเร็จ{' '}
+          <button onClick={() => void users.refetch()}>ลองใหม่</button>
+        </p>
+      )}
+      {open && (
+        <form className="account-form" onSubmit={save}>
+          <h2>{editing ? 'แก้ไข Account' : 'สร้าง Account'}</h2>
+          <div className="account-fields">
+            <label>
+              รหัสพนักงาน
+              <input
+                required
+                pattern="[A-Za-z]{2}[0-9]{6}"
+                maxLength={8}
+                placeholder="TH000000"
+                disabled={!!editing}
+                value={form.employeeId}
+                onChange={(e) =>
+                  setForm({ ...form, employeeId: e.target.value.toUpperCase() })
+                }
+              />
+            </label>
+            <label>
+              Username
+              <input
+                required
+                minLength={3}
+                maxLength={50}
+                pattern="[A-Za-z0-9._-]{3,50}"
+                placeholder="เช่น somchai.it"
+                value={form.username}
+                onChange={(e) =>
+                  setForm({ ...form, username: e.target.value.toLowerCase() })
+                }
+              />
+              <small>ใช้สำหรับเข้าสู่ระบบ</small>
+            </label>
+            <label>
+              ชื่อ
+              <input
+                required
+                maxLength={120}
+                value={form.fullName}
+                onChange={(e) => setForm({ ...form, fullName: e.target.value })}
+              />
+            </label>
+            <label>
+              อีเมล{' '}
+              <span title="ไม่บังคับ">
+                <Info
+                  className="optional-info"
+                  size={15}
+                  aria-label="ไม่บังคับ"
+                />
+              </span>
+              <input
+                type="email"
+                maxLength={254}
+                value={form.email}
+                onChange={(e) => setForm({ ...form, email: e.target.value })}
+              />
+            </label>
+            <label>
+              แผนก
+              <select
+                required
+                value={form.departmentId}
+                onChange={(e) =>
+                  setForm({ ...form, departmentId: e.target.value })
+                }
+              >
+                <option value="">เลือกแผนก</option>
+                {departments.data?.map((d) => (
+                  <option key={d.id} value={d.id}>
+                    {d.businessUnit.site.name} / {d.businessUnit.name} /{' '}
+                    {d.name}
+                  </option>
+                ))}
+              </select>
+            </label>
+            <label>
+              Role
+              <select
+                value={form.role}
+                onChange={(e) => setForm({ ...form, role: e.target.value })}
+              >
+                {Object.entries(roleLabel).map(([value, label]) => (
+                  <option key={value} value={value}>
+                    {label}
+                  </option>
+                ))}
+              </select>
+            </label>
+            {!editing && (
+              <label>
+                รหัสผ่านเริ่มต้น
+                <input
+                  required
+                  type="password"
+                  minLength={10}
+                  maxLength={128}
+                  autoComplete="new-password"
+                  value={form.password}
+                  onChange={(e) =>
+                    setForm({ ...form, password: e.target.value })
+                  }
+                />
+                <small>10–128 ตัวอักษร · เข้าสู่ระบบด้วย Username</small>
+              </label>
+            )}
+            {editing && (
+              <label>
+                สถานะบัญชี
+                <select
+                  value={String(form.isActive)}
+                  onChange={(e) =>
+                    setForm({ ...form, isActive: e.target.value === 'true' })
+                  }
+                >
+                  <option value="true">เปิดใช้งาน</option>
+                  <option value="false">ปิดใช้งาน</option>
+                </select>
+              </label>
+            )}
+          </div>
+          <div className="account-actions">
+            <Button disabled={busy || departments.isPending}>บันทึก</Button>
+            <Button
+              type="button"
+              variant="outline"
+              onClick={() => setOpen(false)}
+            >
+              ยกเลิก
+            </Button>
+          </div>
+        </form>
+      )}
+      {resetId && (
+        <form className="account-form" onSubmit={reset}>
+          <h2>
+            เปลี่ยนรหัสผ่าน:{' '}
+            {users.data?.find((u) => u.id === resetId)?.fullName}
+          </h2>
+          <label>
+            รหัสผ่านใหม่
+            <input
+              required
+              type="password"
+              minLength={10}
+              maxLength={128}
+              autoComplete="new-password"
+              value={newPassword}
+              onChange={(e) => setNewPassword(e.target.value)}
+            />
+          </label>
+          <div className="account-actions">
+            <Button disabled={busy}>ยืนยันเปลี่ยนรหัสผ่าน</Button>
+            <Button
+              type="button"
+              variant="outline"
+              onClick={() => {
+                setResetId('');
+                setNewPassword('');
+              }}
+            >
+              ยกเลิก
+            </Button>
+          </div>
+        </form>
+      )}
+      <div className="account-table">
+        <table>
+          <thead>
+            <tr>
+              <th>บัญชี</th>
+              <th>รหัสพนักงาน</th>
+              <th>Username</th>
+              <th>Role</th>
+              <th>สถานะ</th>
+              <th>จัดการ</th>
+            </tr>
+          </thead>
+          <tbody>
+            {users.data?.map((u) => (
+              <tr key={u.id}>
+                <td>
+                  <div className="account-person">
+                    <Avatar user={u} />
+                    <span>
+                      {u.fullName}
+                      <small>{u.email || '—'}</small>
+                    </span>
+                  </div>
+                </td>
+                <td>{u.employeeId || '—'}</td>
+                <td>{u.username}</td>
+                <td>{roleLabel[u.role]}</td>
+                <td>{u.isActive ? 'เปิดใช้งาน' : 'ปิดใช้งาน'}</td>
+                <td>
+                  <button
+                    disabled={readOnly}
+                    onClick={() => {
+                      setEditing(u.id);
+                      setForm({
+                        ...blank,
+                        ...u,
+                        employeeId: u.employeeId || '',
+                        username: u.username || '',
+                        email: u.email || '',
+                        departmentId: u.departmentId || '',
+                        isActive: u.isActive !== false,
+                      });
+                      setOpen(true);
+                    }}
+                  >
+                    แก้ไข
+                  </button>
+                  {u.id !== identity.data?.user.id && (
+                    <button
+                      disabled={readOnly}
+                      onClick={() => {
+                        setResetId(u.id);
+                        setNewPassword('');
+                      }}
+                    >
+                      รหัสผ่าน
+                    </button>
+                  )}
+                </td>
+              </tr>
+            ))}
+          </tbody>
+        </table>
+        {users.isPending && <p>กำลังโหลด…</p>}
+      </div>
+    </>
+  );
+}

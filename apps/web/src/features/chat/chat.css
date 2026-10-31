@@ -1,0 +1,344 @@
+﻿.helpdesk-chat {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+  border: 1px solid #dce5ee;
+  border-radius: 16px;
+  overflow: hidden;
+  background: #fff;
+}
+.helpdesk-chat > .helpdesk-chat-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 16px;
+  background: #fff;
+  border-bottom: 1px solid #e2e8f0;
+}
+.helpdesk-chat-heading {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  color: #12578d;
+}
+.helpdesk-chat-heading > div {
+  display: grid;
+  gap: 5px;
+}
+.helpdesk-chat-heading strong {
+  font-size: 16px;
+  color: #19334c;
+}
+.helpdesk-chat-status {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  font-size: 12px;
+  color: #526579;
+}
+.helpdesk-chat-status i,
+.helpdesk-chat-avatar > i {
+  width: 10px;
+  height: 10px;
+  border-radius: 50%;
+  background: #94a3b8;
+  flex-shrink: 0;
+}
+.helpdesk-chat-status i.online,
+.helpdesk-chat-avatar > i.online {
+  background: #168450;
+  box-shadow: 0 0 0 3px #dcf5e8;
+}
+.chat-sound-toggle {
+  display: grid;
+  place-items: center;
+  width: 44px;
+  height: 44px;
+  flex-shrink: 0;
+  border: 1px solid #dce5ee;
+  border-radius: 12px;
+  background: #f8fafc;
+  color: #135b90;
+  cursor: pointer;
+}
+.chat-sound-toggle:hover {
+  background: #e6f1fc;
+}
+.helpdesk-chat-feed {
+  height: 460px;
+  overflow-y: auto;
+  padding: 18px 14px;
+  background: #f3f6fa;
+  overscroll-behavior: contain;
+}
+.helpdesk-message {
+  display: flex;
+  align-items: flex-start;
+  gap: 10px;
+  margin-bottom: 20px;
+  min-width: 0;
+}
+.helpdesk-chat-avatar {
+  position: relative;
+  display: grid;
+  place-items: center;
+  flex: 0 0 34px;
+  width: 34px;
+  height: 34px;
+  border-radius: 50%;
+  background: #dceafa;
+  color: #12578d;
+  font-weight: 700;
+}
+.helpdesk-chat-avatar > .account-avatar {
+  width: 34px;
+  height: 34px;
+}
+.helpdesk-chat-avatar > i {
+  position: absolute;
+  right: -1px;
+  bottom: 0;
+  border: 2px solid white;
+  box-sizing: content-box;
+}
+.helpdesk-message-content {
+  flex: 1 1 auto;
+  width: 0;
+  min-width: 0;
+  max-width: calc(100% - 44px);
+}
+.helpdesk-message-meta {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 4px 7px;
+  margin-bottom: 6px;
+  color: #526579;
+}
+.helpdesk-message-meta strong {
+  font-size: 13px;
+  color: #203b53;
+}
+.helpdesk-message-meta small,
+.helpdesk-message-meta time {
+  font-size: 11px;
+}
+.helpdesk-message-bubble {
+  width: fit-content;
+  max-width: min(78%, 680px);
+  box-sizing: border-box;
+  background: #fff;
+  color: #243b50;
+  border: 1px solid #e0e7ef;
+  border-radius: 0 14px 14px 14px;
+  padding: 11px 14px;
+  font-size: 14px;
+  line-height: 1.7;
+  overflow-wrap: anywhere;
+}
+.helpdesk-message-bubble p {
+  margin: 0;
+  white-space: pre-wrap;
+}
+.helpdesk-message.own {
+  flex-direction: row-reverse;
+}
+.helpdesk-message.own .helpdesk-message-meta {
+  justify-content: flex-end;
+}
+.helpdesk-message.own .helpdesk-message-bubble {
+  margin-left: auto;
+  background: #e4f0ff;
+  border-color: #c7def8;
+  border-radius: 14px 0 14px 14px;
+}
+.helpdesk-message.mentioned .helpdesk-message-bubble {
+  border-color: #e5b24d;
+  background: #fffae9;
+}
+.helpdesk-message-bubble .report-image-preview {
+  display: block;
+  max-width: min(360px, 100%);
+  margin-bottom: 5px;
+}
+.helpdesk-chat .helpdesk-chat-compose {
+  border-top: 1px solid #e2e8f0;
+  padding: 14px;
+  background: white;
+}
+.helpdesk-chat-compose .chat-input-group {
+  position: relative;
+  border: 1px solid #cdd9e5;
+  border-radius: 12px;
+  overflow: visible;
+  background: white;
+}
+.helpdesk-chat-compose .chat-input-group:focus-within {
+  border-color: #1676bc;
+  outline: 2px solid #d9ecfb;
+}
+.helpdesk-chat-compose .chat-attachment {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-height: 46px;
+  padding: 6px 8px;
+  margin: 7px 7px 0;
+  border: 1px solid #dbe7f3;
+  border-radius: 7px;
+  background: #f7fbff;
+}
+.helpdesk-chat-compose .chat-attachment > span {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  color: #526579;
+  font-size: 11px;
+}
+.helpdesk-chat-compose .chat-attachment img {
+  width: 46px;
+  height: 34px;
+  flex-shrink: 0;
+  object-fit: cover;
+  border-radius: 5px;
+}
+.helpdesk-chat-compose .chat-attachment > button {
+  display: grid;
+  place-items: center;
+  min-height: 28px;
+  height: 28px;
+  padding: 4px;
+  border: 0;
+  border-radius: 50%;
+  background: #f1f5f9;
+  color: #526579;
+  cursor: pointer;
+}
+.helpdesk-chat-compose .chat-attachment > button:hover {
+  background: #e2e8f0;
+}
+.helpdesk-chat .helpdesk-chat-compose textarea {
+  display: block;
+  width: 100%;
+  box-sizing: border-box;
+  min-height: 76px;
+  max-height: 180px;
+  resize: vertical;
+  border: 0;
+  border-radius: 12px;
+  padding: 12px;
+  font: inherit;
+  font-size: 14px;
+  background: white;
+  outline: none;
+}
+.helpdesk-chat-compose .chat-compose-actions {
+  display: flex;
+  gap: 8px;
+  align-items: center;
+  padding: 6px 8px 8px;
+}
+.helpdesk-chat-compose .chat-compose-actions small {
+  flex: 1;
+  font-size: 11px;
+  color: #64748b;
+}
+.helpdesk-chat-compose .chat-compose-actions button {
+  min-height: 44px;
+  height: 44px;
+  padding: 0 14px;
+}
+.helpdesk-chat-compose .chat-upload {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex: 0 0 44px;
+  width: 44px;
+  height: 44px;
+  overflow: hidden;
+  border-radius: 9px;
+  color: #40596d;
+  cursor: pointer;
+}
+.helpdesk-chat-compose .chat-upload:hover {
+  background: #eef6fc;
+  color: #0069a9;
+}
+.helpdesk-chat-compose .chat-upload:focus-within {
+  outline: 2px solid #1676bc;
+  outline-offset: 2px;
+}
+.helpdesk-chat-compose .chat-upload input[type='file'] {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  margin: 0;
+  opacity: 0;
+  cursor: pointer;
+}
+.helpdesk-chat-compose .chat-upload:has(input:disabled) {
+  opacity: .5;
+  cursor: not-allowed;
+}
+.chat-emoji { position: relative; }
+.chat-emoji-trigger { display: grid; place-items: center; width: 44px; min-height: 44px; padding: 0 !important; border: 0; border-radius: 9px; background: transparent; color: #40596d; cursor: pointer; }
+.chat-emoji-trigger:hover { background: #eef6fc; color: #0069a9; }
+.chat-emoji-picker { position: absolute; z-index: 30; left: 0; bottom: 50px; display: grid; grid-template-columns: repeat(8, 34px); gap: 3px; width: max-content; max-width: min(310px, calc(100vw - 40px)); padding: 9px; border: 1px solid #d8e3ec; border-radius: 12px; background: white; box-shadow: 0 12px 35px #17354f2b; }
+.chat-emoji-picker button { min-height: 34px !important; height: 34px !important; padding: 0 !important; border: 0; border-radius: 7px; background: transparent; font-size: 21px; cursor: pointer; }
+.chat-emoji-picker button:hover { background: #eaf4fb; transform: scale(1.08); }
+.helpdesk-chat-sender {
+  display: grid;
+  gap: 5px;
+  font-size: 13px;
+  color: #334155;
+  margin-bottom: 10px;
+}
+.helpdesk-chat-sender input {
+  width: 100%;
+  min-height: 44px;
+  padding: 8px 12px;
+  border: 1px solid #cdd9e5;
+  border-radius: 9px;
+  font: inherit;
+}
+.helpdesk-chat-empty {
+  padding: 24px 12px;
+  color: #64748b;
+  text-align: center;
+}
+.task-unread-badge {
+  display: inline-grid;
+  place-items: center;
+  margin-left: auto;
+  min-width: 36px;
+  height: 36px;
+  padding: 0 7px;
+  border-radius: 999px;
+  background: #a50e27;
+  color: #fff;
+  font-size: 18px;
+  font-weight: 800;
+  line-height: 1;
+  box-shadow: 0 2px 6px #8a102a30;
+  font-variant-numeric: tabular-nums;
+}
+.it-topbar-actions {
+  display: flex;
+  gap: 12px;
+  align-items: center;
+}
+@media (max-width: 600px) {
+  .helpdesk-chat-feed {
+    height: 380px;
+    padding: 12px 10px;
+  }
+  .helpdesk-message-bubble {
+    max-width: 90%;
+    padding: 10px 12px;
+  }
+}

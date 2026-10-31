@@ -1,0 +1,7 @@
+﻿{
+  "name": "howler",
+  "version": "2.2.4",
+  "main": "howler.core.cjs",
+  "types": "index.d.ts",
+  "license": "MIT"
+}

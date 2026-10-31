@@ -1,0 +1,60 @@
+.ticket-workspace { max-width: 1440px; margin: 0 auto; }
+.ticket-workspace-nav { display: flex; align-items: center; justify-content: space-between; gap: 12px; margin-bottom: 12px; }
+.ticket-workspace-nav .it-back { margin: 0; }
+.ticket-workspace-nav > span { color: #8290a1; font-size: 11px; letter-spacing: .08em; }
+.ticket-workspace-grid { display: grid; grid-template-columns: minmax(0, 1.4fr) minmax(340px, 1fr); gap: 16px; align-items: start; }
+.ticket-document-column, .ticket-tools-column { display: grid; gap: 16px; min-width: 0; }
+.ticket-slip { position: relative; min-width: 0; padding: 20px 22px 25px; border: 1px solid #dce4eb; border-bottom: 0; background: #fff; box-shadow: 0 3px 12px #19364e06; }
+.ticket-slip::after { content: ''; position: absolute; left: -1px; right: -1px; bottom: -8px; height: 9px; background: linear-gradient(135deg, #fff 5px, transparent 0) 0 0 / 12px 12px, linear-gradient(225deg, #fff 5px, transparent 0) 0 0 / 12px 12px; pointer-events: none; }
+.ticket-slip-header { display: flex; justify-content: space-between; gap: 12px; padding-bottom: 13px; border-bottom: 2px solid #284156; }
+.ticket-slip-header small { color: #658096; font-size: 10px; font-weight: 700; letter-spacing: .1em; }
+.ticket-slip-header time { font-size: 12px; color: #7a8795; }
+.ticket-slip-number { display: flex; align-items: center; gap: 7px; }
+.ticket-slip-number h1 { font-size: 26px; color: #0069a5; margin: 3px 0; }
+.ticket-slip-badges { display: flex; align-items: flex-end; flex-direction: column; gap: 8px; }
+.ticket-slip-title { font-size: 19px; line-height: 1.5; margin: 14px 0 9px; overflow-wrap: anywhere; }
+.ticket-slip-fields { display: grid; grid-template-columns: 1fr 1fr; gap: 0 18px; margin: 0; }
+.ticket-slip-fields > div { padding: 9px 0; border-bottom: 1px solid #e9edf1; min-width: 0; }
+.ticket-slip-fields dt { color: #778695; font-size: 12px; margin-bottom: 3px; }
+.ticket-slip-fields dd { margin: 0; color: #30475b; font-size: 14px; overflow-wrap: anywhere; }
+.ticket-field-wide { grid-column: 1 / -1; }
+.ticket-slip-section { padding: 13px 0; border-bottom: 1px dashed #dce4eb; overflow-wrap: anywhere; }
+.ticket-slip-section h3 { display: flex; align-items: center; gap: 6px; color: #4c6478; margin: 0 0 9px; font-size: 13px; }
+.ticket-slip-section > small { font-size: 12px; color: #778695; }
+.ticket-result { white-space: pre-wrap; margin: 0 0 8px; }
+.ticket-slip-files { display: grid; gap: 6px; }
+.ticket-slip-files a { display: flex; align-items: center; gap: 8px; padding: 8px 10px; border: 1px solid #e5ebf0; border-radius: 6px; color: #0874aa; font-size: 13px; }
+.ticket-slip-files a span { flex: 1; overflow-wrap: anywhere; min-width: 0; }
+.ticket-slip-files small { color: #8995a2; white-space: nowrap; }
+.ticket-slip-footer { display: flex; flex-wrap: wrap; gap: 5px 15px; margin-top: 13px; color: #7c8a98; font-size: 12px; }
+.ticket-history { margin-top: 8px; padding: 12px 16px; border: 1px solid #dce4eb; border-radius: 10px; background: #fff; }
+.ticket-history h2 { margin: 0; color: #40596d; font-size: 14px; font-weight: 600; }
+.ticket-history h2 span { float: right; color: #8a96a2; font-size: 12px; font-weight: 400; }
+.ticket-history .it-timeline { margin-top: 16px; }
+.ticket-controls { padding: 16px; background: #fff; border: 1px solid #dce4eb; border-radius: 10px; }
+.ticket-controls header { display: flex; align-items: center; justify-content: space-between; gap: 8px; margin-bottom: 14px; }
+.ticket-controls h2 { margin: 0; font-size: 16px; }
+.ticket-controls fieldset { min-width: 0; border: 0; padding: 0; margin: 0; display: grid; gap: 10px; }
+.ticket-controls label { display: grid; gap: 6px; font-size: 13px; font-weight: 600; color: #52687d; }
+.ticket-assignment { display: flex; gap: 7px; }
+.ticket-assignment select { min-width: 0; flex: 1; padding: 9px; border: 1px solid #d3dfe9; border-radius: 7px; background: #fff; font: inherit; font-size: 14px; }
+.ticket-assignment button { padding: 8px 10px; border-radius: 7px; background: #edf5fb; color: #0074ad; font-size: 13px; cursor: pointer; }
+.ticket-status-picker { display: grid; grid-template-columns: 1fr 1fr; gap: 7px; }
+.ticket-status-picker button { --status-accent: #075f98; --status-bg: #e8f6ff; display: grid; gap: 3px; text-align: left; padding: 10px 11px; border: 1px solid #e0e6ed; border-radius: 8px; background: #fff; cursor: pointer; transition: background 150ms ease, border-color 150ms ease; }
+.ticket-status-picker button[data-status='PENDING'] { --status-accent: #94640b; --status-bg: #fff7e3; }
+.ticket-status-picker button[data-status='SUCCESS'] { --status-accent: #218158; --status-bg: #ecf9f1; }
+.ticket-status-picker button[data-status='CLOSED'] { --status-accent: #64748b; --status-bg: #f1f4f7; }
+.ticket-status-picker button[aria-pressed='true'] { border-color: var(--status-accent); background: var(--status-bg); box-shadow: inset 0 0 0 1px var(--status-accent); }
+.ticket-status-picker button strong { color: var(--status-accent); font-size: 13px; }
+.ticket-status-picker button small { color: #7d8b99; font-size: 11px; }
+.ticket-controls button:disabled { opacity: .5; cursor: not-allowed; }
+.ticket-controls :is(button, select, textarea):focus-visible { outline: 2px solid #0093d0; outline-offset: 2px; }
+.ticket-controls textarea { width: 100%; min-height: 85px; resize: vertical; padding: 9px 10px; border: 1px solid #d3dfe9; border-radius: 7px; font: inherit; font-weight: 400; }
+.ticket-close-hint { color: #7c6c4a; background: #fff9ea; padding: 9px; border-radius: 6px; margin: 0; font-size: 12px; }
+.ticket-save-notice { font-size: 13px; color: #218158; margin-bottom: 0; }
+.ticket-tools-column > .team-chat { height: 520px; min-height: 0; max-height: none; }
+.ticket-tools-column > .team-chat .team-chat-feed { flex: 1; min-height: 0; height: 0; overflow-y: auto; }
+@media (max-width: 1050px) { .ticket-workspace-grid { grid-template-columns: 1fr; } }
+@media (max-width: 550px) { .ticket-slip { padding: 16px 14px 22px; } .ticket-slip-fields { grid-template-columns: 1fr; } .ticket-workspace-nav > span { display: none; } .ticket-slip-number h1 { font-size: 22px; } }
+
+.ticket-slip-attachment { display: grid; gap: 6px; min-width: 0; }
