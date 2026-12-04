@@ -21,7 +21,7 @@ export function centralAccountFields({ username, fullName, employeeId, email, ro
 export const centrallyManaged = () => Boolean(process.env.HDC_DATA_CENTER_URL || process.env.HDC_TICKET_ACCOUNT_KEY_FILE);
 export const accountManagementMessage = "จัดการบัญชีที่ HDC Data Center";
 
-export async function centralAccounts<T>(endpoint = '', body?: { username: string; password: string }): Promise<T> {
+export async function centralAccounts<T>(endpoint = '', body?: Record<string, unknown>): Promise<T> {
   try {
     const url = process.env.HDC_DATA_CENTER_URL;
     const keyFile = process.env.HDC_TICKET_ACCOUNT_KEY_FILE;
@@ -35,7 +35,15 @@ export async function centralAccounts<T>(endpoint = '', body?: { username: strin
       redirect: 'error',
       signal: AbortSignal.timeout(5000),
     });
-    if ((body && response.status === 401) || response.status === 404) {
+    if (body && endpoint === '') {
+      if ([403, 409, 422].includes(response.status)) {
+        const result = await response.json() as { detail?: string };
+        throw new HttpException(result.detail ?? 'สร้างบัญชีใน HDC Data Center ไม่สำเร็จ', response.status);
+      }
+      if (response.status === 404 || response.status === 405)
+        throw new ServiceUnavailableException('กรุณาอัปเดต HDC Data Center ให้รองรับการสร้างบัญชีจาก Ticket');
+    }
+    if ((endpoint === '/login' && response.status === 401) || response.status === 404) {
       throw new UnauthorizedException("ชื่อผู้ใช้หรือรหัสผ่านไม่ถูกต้อง หรือบัญชีหมดสิทธิ์");
     }
     if (response.status === 429) throw new HttpException("ลองเข้าสู่ระบบอีกครั้งในภายหลัง", 429);

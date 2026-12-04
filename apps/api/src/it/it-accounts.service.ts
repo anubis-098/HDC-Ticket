@@ -8,7 +8,7 @@ import {
 } from '@nestjs/common';
 import argon2 from 'argon2';
 import { PrismaService } from '../prisma/prisma.service';
-import { safeUser } from './it-auth.service';
+import { ItAuthService, safeUser } from './it-auth.service';
 import { ItLiveService } from './it-live.service';
 
 export type Actor = { id: string; role: string; departmentId: string | null };
@@ -57,6 +57,7 @@ export class ItAccountsService {
   constructor(
     private readonly db: PrismaService,
     private readonly live: ItLiveService,
+    private readonly auth: ItAuthService,
   ) {}
   async departments() {
     return this.db.department.findMany({
@@ -102,11 +103,19 @@ export class ItAccountsService {
     ).map(effective);
   }
   async setEmailNotifications(user: Actor, id: string, body: unknown) {
-    if (centrallyManaged()) throw new ForbiddenException(accountManagementMessage);
     admin(user);
     const { enabled } = input(body);
     if (typeof enabled !== 'boolean')
       throw new BadRequestException('กรุณาระบุการตั้งค่าแจ้งเตือนทางอีเมล');
+    if (centrallyManaged()) {
+      const central = (await centralAccounts<CentralAccount[]>()).find((account) => account.id === id);
+      if (!central) throw new NotFoundException();
+      if (enabled && (!central.isActive || !central.email?.trim() || !['ADMIN', 'SUPPORT'].includes(central.role)))
+        throw new BadRequestException('เปิดแจ้งเตือนได้เฉพาะบัญชี IT ที่เปิดใช้งานและมีอีเมล');
+      if (enabled) await this.auth.syncCentralAccount(central);
+      await this.db.itUser.updateMany({ where: { id }, data: { emailNotifications: enabled } });
+      return { emailNotifications: enabled };
+    }
     const updated = await this.db.itUser.updateMany({
       where: {
         id,
@@ -125,15 +134,21 @@ export class ItAccountsService {
     return { emailNotifications: enabled };
   }
   async create(user: Actor, body: unknown) {
-    if (centrallyManaged()) throw new ForbiddenException(accountManagementMessage);
     admin(user);
     const b = input(body);
     const employeeId =
       typeof b.employeeId === 'string' ? b.employeeId.trim().toUpperCase() : '';
-    if (!/^[A-Z]{2}[0-9]{6}$/.test(employeeId))
+    const central = centrallyManaged();
+    if ((!central || employeeId) && !/^[A-Z]{2}[0-9]{6}$/.test(employeeId))
       throw new BadRequestException('รหัสพนักงานรูปแบบ TH000000');
-    const fields = await this.fields(b);
+    const fields = await this.fields(b, central);
     const username = this.username(b.username, employeeId);
+    if (central) {
+      const account = await centralAccounts<CentralAccount>('', {
+        ...fields, username, employeeId, password: b.password, isActive: true, actorId: user.id,
+      });
+      return { id: account.id, ...centralAccountFields(account) };
+    }
     try {
       return await this.db.itUser.create({
         data: {
@@ -150,7 +165,7 @@ export class ItAccountsService {
       throw e;
     }
   }
-  private async fields(b: Record<string, unknown>) {
+  private async fields(b: Record<string, unknown>, central = false) {
     if (
       typeof b.fullName !== 'string' ||
       !b.fullName.trim() ||
@@ -159,31 +174,31 @@ export class ItAccountsService {
       throw new BadRequestException('กรุณาระบุชื่อไม่เกิน 120 ตัวอักษร');
     if (!['ADMIN', 'SUPPORT', 'DEPARTMENT', 'MANAGER'].includes(String(b.role)))
       throw new BadRequestException('Role ไม่ถูกต้อง');
-    if (
-      typeof b.departmentId !== 'string' ||
-      !/^[0-9a-f-]{36}$/i.test(b.departmentId) ||
+    const departmentId = typeof b.departmentId === 'string' ? b.departmentId : '';
+    if ((!central || departmentId || b.role === 'DEPARTMENT') && (
+      !/^[0-9a-f-]{36}$/i.test(departmentId) ||
       !(await this.db.department.findFirst({
         where: {
-          id: b.departmentId,
+          id: departmentId,
           isActive: true,
           businessUnit: { isActive: true, site: { isActive: true } },
         },
       }))
-    )
+    ))
       throw new BadRequestException('กรุณาเลือกแผนก');
     const email = typeof b.email === 'string' ? b.email.trim() : '';
     if (b.role === 'MANAGER' && !email) throw new BadRequestException('บัญชี Manager ต้องระบุอีเมล');
-    if (b.role === 'MANAGER' && await this.db.itUser.count({ where: { email: { equals: email, mode: 'insensitive' }, role: 'MANAGER', isActive: true, ...(typeof b.id === 'string' ? { id: { not: b.id } } : {}) } }))
+    if (!central && b.role === 'MANAGER' && await this.db.itUser.count({ where: { email: { equals: email, mode: 'insensitive' }, role: 'MANAGER', isActive: true, ...(typeof b.id === 'string' ? { id: { not: b.id } } : {}) } }))
       throw new BadRequestException('มีบัญชี Manager ที่ใช้อีเมลนี้แล้ว');
     if (
-      email &&
+      (central || email) &&
       (email.length > 254 || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email))
     )
       throw new BadRequestException('อีเมลไม่ถูกต้อง');
     return {
       fullName: b.fullName.trim(),
       email: email || null,
-      departmentId: b.departmentId,
+      departmentId: departmentId || null,
       role: b.role as 'ADMIN' | 'SUPPORT' | 'DEPARTMENT' | 'MANAGER',
     };
   }

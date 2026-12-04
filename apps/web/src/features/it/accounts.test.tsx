@@ -60,16 +60,19 @@ beforeEach(() => {
   vi.mocked(api.chatMessages).mockResolvedValue({ messages: [] });
 });
 describe('Account and chat UI', () => {
-  it('shows centrally managed accounts without any write controls', async () => {
+  it('allows email preferences for centrally managed accounts while keeping profile editing in Data Center', async () => {
     vi.mocked(api.request).mockImplementation(async (path) => path === '/accounts'
       ? [{ ...user, isActive: true, email: 'central@example.com' }]
-      : []);
+      : path === '/accounts/admin/email-notifications' ? { emailNotifications: true } : []);
     mount(<ItAccountsPage />, true);
     expect(await screen.findByText('central@example.com')).toBeInTheDocument();
-    expect(screen.getByText(/สร้างหรือแก้ไขบัญชีที่ HDC Data Center/)).toBeInTheDocument();
-    expect(screen.queryByRole('button', { name: 'สร้าง Account' })).not.toBeInTheDocument();
+    expect(screen.getByText(/บัญชีใหม่จะบันทึกใน HDC Data Center/)).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'สร้าง Account' })).toBeEnabled();
     expect(screen.queryByRole('button', { name: 'แก้ไข' })).not.toBeInTheDocument();
-    expect(screen.getByRole('checkbox', { name: 'แจ้งเตือนทางอีเมลให้ Test Admin' })).toBeDisabled();
+    const preference = screen.getByRole('checkbox', { name: 'แจ้งเตือนทางอีเมลให้ Test Admin' });
+    expect(preference).toBeEnabled();
+    fireEvent.click(preference);
+    await waitFor(() => expect(preference).toBeChecked());
   });
   it('saves an email notification checkbox without editing the account profile', async () => {
     vi.mocked(api.request).mockImplementation(async (path) => {

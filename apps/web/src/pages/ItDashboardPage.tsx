@@ -26,7 +26,7 @@ const icons = [Inbox, ListTodo, PauseCircle, CircleCheck, Clock3];
 
 export default function ItDashboardPage() {
   const identity = useQuery({ queryKey: ['it-me'], queryFn: me });
-  const [period, setPeriod] = useState<TrendPeriod>('week');
+  const [period, setPeriod] = useState<TrendPeriod>('day');
   const [downloading, setDownloading] = useState(false);
   const [downloadError, setDownloadError] = useState('');
   async function downloadSla() {

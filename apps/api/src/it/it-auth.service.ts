@@ -154,7 +154,7 @@ export class ItAuthService {
     }, { timeout: 12_000 });
   }
 
-  private async syncCentralAccount(central: CentralAccount) {
+  async syncCentralAccount(central: CentralAccount) {
     return this.prisma.$transaction(async (tx) => {
       await tx.$executeRaw`SELECT pg_advisory_xact_lock(338801)`;
       const current = await centralAccounts<CentralAccount>('/' + central.id);

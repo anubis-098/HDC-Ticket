@@ -136,7 +136,7 @@ These chat changes do not require a new database migration; existing chat/read m
 
 ## HDC Data Center accounts
 
-Ticket reads the account list and verifies sign-in through HDC Data Center. In this mode, the Account page is read-only. Administrators create accounts, update identity and roles, change activation status, and reset passwords under **บัญชีผู้ใช้ → บัญชี HDC-Ticket** in Data Center.
+Ticket reads the account list and verifies sign-in through HDC Data Center. An Administrator can create a central account from Ticket's **Account** page, or from **บัญชีผู้ใช้ → บัญชี HDC-Ticket** in Data Center. Deploy the Data Center backend that supports Ticket account creation before upgrading Ticket. Manage existing central identities, roles, activation, and passwords in Data Center. Ticket's per-account email notification preference remains editable in Ticket.
 
 For services on the same Docker server, start Data Center on the `hdc-master-data` network and set the following in Ticket's existing `.env`. Use the actual server path to the dedicated Ticket service key. This key is distinct from the HTTPS private key in `D:\HDC-Certificates`.
 

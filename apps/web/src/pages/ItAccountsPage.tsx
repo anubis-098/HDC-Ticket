@@ -27,6 +27,7 @@ export default function ItAccountsPage() {
   const central = identity.data?.centrallyManaged === true;
   const allowed = identity.data?.user.role === 'ADMIN' || identity.data?.user.role === 'MANAGER';
   const readOnly = central || identity.data?.user.role === 'MANAGER';
+  const isAdmin = identity.data?.user.role === 'ADMIN';
   const users = useQuery({
     queryKey: ['it', 'accounts'],
     queryFn: () => request<ItUser[]>('/accounts'),
@@ -46,7 +47,7 @@ export default function ItAccountsPage() {
   const [newPassword, setNewPassword] = useState('');
   const [savingEmailPreference, setSavingEmailPreference] = useState(false);
   async function saveEmailPreference(id: string, enabled: boolean) {
-    if (readOnly || savingEmailPreference) return;
+    if (!isAdmin || savingEmailPreference) return;
     setSavingEmailPreference(true);
     setMessage('');
     try {
@@ -66,7 +67,7 @@ export default function ItAccountsPage() {
   }
   async function save(event: React.FormEvent) {
     event.preventDefault();
-    if (readOnly) return;
+    if (!isAdmin || (editing && readOnly) || busy) return;
     setBusy(true);
     setMessage('');
     try {
@@ -76,6 +77,7 @@ export default function ItAccountsPage() {
       });
       await client.invalidateQueries({ queryKey: ['it', 'accounts'] });
       setOpen(false);
+      setForm(blank);
       setMessage('บันทึกบัญชีเรียบร้อย');
     } catch (e) {
       setMessage((e as Error).message);
@@ -108,9 +110,9 @@ export default function ItAccountsPage() {
         <div>
           <span className="it-overline">ACCESS MANAGEMENT</span>
           <h1>Account</h1>
-          <p>{central ? 'ดูบัญชีและสิทธิ์การใช้งาน สร้างหรือแก้ไขบัญชีที่ HDC Data Center' : 'จัดการบัญชีและสิทธิ์การใช้งาน'}</p>
+          <p>{central ? 'บัญชีใหม่จะบันทึกใน HDC Data Center แก้ไขบัญชีเดิมและรหัสผ่านได้ที่ Data Center' : 'จัดการบัญชีและสิทธิ์การใช้งาน'}</p>
         </div>
-        {!central && <Button disabled={readOnly}
+        {isAdmin && <Button
           onClick={() => {
             setEditing(null);
             setForm(blank);
@@ -151,7 +153,7 @@ export default function ItAccountsPage() {
             <label>
               รหัสพนักงาน
               <input
-                required
+                required={!central}
                 pattern="[A-Za-z]{2}[0-9]{6}"
                 maxLength={8}
                 placeholder="TH000000"
@@ -188,15 +190,16 @@ export default function ItAccountsPage() {
             </label>
             <label>
               อีเมล{' '}
-              <span title="ไม่บังคับ">
+              {!central && form.role !== 'MANAGER' && <span title="ไม่บังคับ">
                 <Info
                   className="optional-info"
                   size={15}
                   aria-label="ไม่บังคับ"
                 />
-              </span>
+              </span>}
               <input
                 type="email"
+                required={central || form.role === 'MANAGER'}
                 maxLength={254}
                 value={form.email}
                 onChange={(e) => setForm({ ...form, email: e.target.value })}
@@ -205,7 +208,7 @@ export default function ItAccountsPage() {
             <label>
               แผนก
               <select
-                required
+                required={!central || form.role === 'DEPARTMENT'}
                 value={form.departmentId}
                 onChange={(e) =>
                   setForm({ ...form, departmentId: e.target.value })
@@ -239,15 +242,15 @@ export default function ItAccountsPage() {
                 <input
                   required
                   type="password"
-                  minLength={10}
-                  maxLength={128}
+                  minLength={central ? 12 : 10}
+                  maxLength={central ? 200 : 128}
                   autoComplete="new-password"
                   value={form.password}
                   onChange={(e) =>
                     setForm({ ...form, password: e.target.value })
                   }
                 />
-                <small>10–128 ตัวอักษร · เข้าสู่ระบบด้วย Username</small>
+                <small>{central ? '12–200' : '10–128'} ตัวอักษร · เข้าสู่ระบบด้วย Username</small>
               </label>
             )}
             {editing && (
@@ -377,7 +380,7 @@ export default function ItAccountsPage() {
                       aria-label={`แจ้งเตือนทางอีเมลให้ ${u.fullName}`}
                       checked={u.emailNotifications === true}
                       disabled={
-                        readOnly || savingEmailPreference ||
+                        !isAdmin || savingEmailPreference ||
                         (!u.emailNotifications && (!u.isActive || !u.email || !['ADMIN', 'SUPPORT'].includes(u.role)))
                       }
                       onChange={(event) => void saveEmailPreference(u.id, event.target.checked)}
