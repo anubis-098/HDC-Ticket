@@ -55,7 +55,7 @@ describe('success ticket actions', () => {
     expect(receiptPng).toHaveBeenCalledWith({
       ticketNumber: 'CJL-000123',
       createdAt: '2026-10-15T00:00:00Z',
-    });
+    }, 'th');
   });
   it('offers saving the image when clipboard is unavailable', async () => {
     vi.stubGlobal('navigator', {});

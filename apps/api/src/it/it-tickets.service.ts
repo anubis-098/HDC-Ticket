@@ -61,6 +61,165 @@ export class ItTicketsService {
     }));
   }
 
+  async state(user: Actor) {
+    return Promise.all(['CDC', 'HDC'].map(async (site) => {
+      const where: Prisma.TicketWhereInput = {
+        ...scope(user),
+        assigneeId: { not: null },
+        department: { businessUnit: { site: { name: site } } },
+      };
+      const statusGroups = this.prisma.ticket.groupBy({
+        where,
+        by: ['status'],
+        _count: { _all: true },
+      });
+      const assigneeGroups = this.prisma.ticket.groupBy({
+        where: {
+          ...where,
+          assignee: { role: { in: ['ADMIN', 'SUPPORT'] } },
+          OR: [
+            { status: 'SUCCESS' },
+            { status: 'CLOSED', events: { some: { eventType: 'SUCCESS' } } },
+          ],
+        },
+        by: ['assigneeId'],
+        _count: { _all: true },
+      });
+      const [byStatus, byAssignee] = await this.prisma.$transaction([statusGroups, assigneeGroups]);
+      const staff = await this.prisma.itUser.findMany({
+        where: { id: { in: byAssignee.flatMap(({ assigneeId }) => assigneeId ? [assigneeId] : []) } },
+        select: { id: true, fullName: true },
+      });
+      const names = new Map(staff.map(({ id, fullName }) => [id, fullName]));
+      const leaderboard = byAssignee.flatMap(({ assigneeId, _count }) => {
+        const fullName = assigneeId ? names.get(assigneeId) : undefined;
+        return assigneeId && fullName ? [{ id: assigneeId, fullName, successCount: _count._all }] : [];
+      }).sort((a, b) => b.successCount - a.successCount || a.fullName.localeCompare(b.fullName, 'th'));
+      let rank = 0;
+      const ranking = leaderboard.map((person, index) => {
+        if (leaderboard[index - 1]?.successCount !== person.successCount) rank = index + 1;
+        return { ...person, rank };
+      });
+      return {
+        site,
+        counts: Object.fromEntries(statuses.map((status) => [
+          status, byStatus.find((group) => group.status === status)?._count._all ?? 0,
+        ])),
+        assignedTotal: byStatus.reduce((total, row) => total + row._count._all, 0),
+        ranking,
+      };
+    }));
+  }
+
+  async slaSummary(user: Actor, now = new Date()) {
+    const configured = Number(process.env.SLA_TARGET_MINUTES ?? 1440);
+    const targetMinutes = Number.isSafeInteger(configured) && configured > 0 && configured <= 525_600 ? configured : 1440;
+    const from = new Date(now.getTime() - 30 * 86_400_000);
+    const departmentId = scope(user).departmentId ?? null;
+    const metricsQuery = this.prisma.$queryRaw<{
+      kind: 'site' | 'staff'; username: string | null; fullName: string | null;
+      site: string; total: number; completed: number; met: number; missed: number;
+      open: number; openOverdue: number; excluded: number;
+      medianMinutes: number | null;
+    }[]>(Prisma.sql`
+      WITH cohort AS (
+        SELECT s.name AS site, t.assignee_id, t.status, t.approval_status, t.created_at,
+          COALESCE(first_success.at, CASE WHEN t.status = 'SUCCESS' THEN t.resolved_at END) AS succeeded_at
+        FROM tickets t
+        JOIN departments d ON d.id = t.department_id
+        JOIN business_units bu ON bu.id = d.business_unit_id
+        JOIN sites s ON s.id = bu.site_id
+        LEFT JOIN LATERAL (
+          SELECT MIN(te.created_at) AS at FROM ticket_events te
+          WHERE te.ticket_id = t.id AND te.event_type = 'SUCCESS' AND te.created_at <= ${now}
+        ) first_success ON true
+        WHERE t.created_at >= ${from} AND t.created_at <= ${now}
+          AND (${departmentId}::uuid IS NULL OR t.department_id = ${departmentId}::uuid)
+      ), timed AS (
+        SELECT *, EXTRACT(EPOCH FROM (succeeded_at - created_at)) / 60 AS minutes,
+          EXTRACT(EPOCH FROM (${now} - created_at)) / 60 AS age
+        FROM cohort
+      )
+      SELECT CASE WHEN GROUPING(site) = 0 THEN 'site' ELSE 'staff' END AS kind,
+        site, u.username, u.full_name AS "fullName", COUNT(*)::int AS total,
+        COUNT(minutes)::int AS completed,
+        COUNT(*) FILTER (WHERE minutes <= ${targetMinutes})::int AS met,
+        COUNT(*) FILTER (WHERE minutes > ${targetMinutes})::int AS missed,
+        COUNT(*) FILTER (WHERE minutes IS NULL AND status <> 'CLOSED' AND approval_status <> 'REJECTED')::int AS open,
+        COUNT(*) FILTER (WHERE minutes IS NULL AND status <> 'CLOSED' AND approval_status <> 'REJECTED' AND age > ${targetMinutes})::int AS "openOverdue",
+        COUNT(*) FILTER (WHERE minutes IS NULL AND (status = 'CLOSED' OR approval_status = 'REJECTED'))::int AS excluded,
+        PERCENTILE_CONT(0.5) WITHIN GROUP (ORDER BY minutes)::float8 AS "medianMinutes"
+      FROM timed
+      LEFT JOIN it_users u ON u.id = timed.assignee_id
+      GROUP BY GROUPING SETS ((site), (timed.assignee_id, u.username, u.full_name))
+      ORDER BY site, COUNT(minutes) DESC, COUNT(*) DESC, u.username
+    `);
+    const chartQuery = this.prisma.$queryRaw<{
+      kind: 'day' | 'department' | 'category' | 'issue'; name: string; key: string | null; count: number;
+      path: { name: string; key: string }[] | null;
+    }[]>`
+      WITH RECURSIVE category_roots AS (
+        SELECT id, key AS root_key, name AS root_name,
+          jsonb_build_array(jsonb_build_object('name', name, 'key', key)) AS path
+        FROM categories WHERE parent_id IS NULL
+        UNION ALL
+        SELECT c.id, r.root_key, r.root_name,
+          r.path || jsonb_build_array(jsonb_build_object('name', c.name, 'key', c.key))
+        FROM categories c JOIN category_roots r ON r.id = c.parent_id
+      ), opened AS (
+        SELECT created_at, department_id, category_id FROM tickets
+        WHERE created_at >= ${from} AND created_at <= ${now}
+          AND (${departmentId}::uuid IS NULL OR department_id = ${departmentId}::uuid)
+      )
+      SELECT 'day' AS kind,
+        to_char(created_at AT TIME ZONE 'Asia/Bangkok', 'YYYY-MM-DD') AS name,
+        NULL::text AS key, COUNT(*)::int AS count, NULL::jsonb AS path
+      FROM opened GROUP BY 2
+      UNION ALL
+      SELECT 'department', d.name, NULL::text, COUNT(*)::int, NULL::jsonb
+      FROM opened o
+      JOIN departments d ON d.id = o.department_id
+      GROUP BY d.name
+      UNION ALL
+      SELECT 'category', COALESCE(r.root_name, 'Other categories'), r.root_key, COUNT(*)::int, NULL::jsonb
+      FROM opened o LEFT JOIN category_roots r ON r.id = o.category_id
+      GROUP BY 2, 3
+      UNION ALL
+      SELECT 'issue', COALESCE(c.name, 'Uncategorized'), c.key, COUNT(*)::int,
+        COALESCE(r.path, jsonb_build_array(jsonb_build_object('name', COALESCE(c.name, 'Uncategorized'), 'key', c.key)))
+      FROM opened o
+      LEFT JOIN categories c ON c.id = o.category_id
+      LEFT JOIN category_roots r ON r.id = o.category_id
+      GROUP BY 2, 3, 5
+    `;
+    const [metrics, groups] = await this.prisma.$transaction([metricsQuery, chartQuery], {
+      isolationLevel: Prisma.TransactionIsolationLevel.RepeatableRead,
+    });
+    const dayCounts = new Map(groups.filter((group) => group.kind === 'day').map(({ name, count }) => [name, count]));
+    const firstDay = new Date(from.getTime() + 7 * 3_600_000).toISOString().slice(0, 10);
+    const lastDay = new Date(now.getTime() + 7 * 3_600_000).toISOString().slice(0, 10);
+    const day = new Date(`${firstDay}T00:00:00Z`);
+    const days = [];
+    for (let date = firstDay; date <= lastDay; date = day.toISOString().slice(0, 10)) {
+      days.push({ date, count: dayCounts.get(date) ?? 0 });
+      day.setUTCDate(day.getUTCDate() + 1);
+    }
+    return {
+      from: from.toISOString(), to: now.toISOString(), targetMinutes, days,
+      sites: metrics.filter(({ kind }) => kind === 'site')
+        .map(({ site, total, completed, met, missed, open, openOverdue, excluded, medianMinutes }) =>
+          ({ site, total, completed, met, missed, open, openOverdue, excluded, medianMinutes })),
+      staff: user.role === 'DEPARTMENT' ? null : metrics.filter(({ kind }) => kind === 'staff')
+        .map(({ username, fullName, total, completed, met, missed, open, openOverdue, excluded, medianMinutes }) =>
+          ({ username, fullName, total, completed, met, missed, open, openOverdue, excluded, medianMinutes })),
+      departments: groups.filter((group) => group.kind === 'department')
+        .map(({ name, count }) => ({ name, count })),
+      categories: groups.filter((group) => group.kind === 'category').map(({ name, key, count }) => ({ name, key, count })),
+      issues: groups.filter(({ kind }) => kind === 'issue')
+        .map(({ path, count }) => ({ path: path ?? [], count })),
+    };
+  }
+
   async breakdown(user: Actor) {
     const where = scope(user);
     const [total, departments, categoryGroups, categories] = await Promise.all([
@@ -72,25 +231,15 @@ export class ItTicketsService {
     const departmentIds = departments.map((item) => item.departmentId);
     const departmentRows = departmentIds.length ? await this.prisma.department.findMany({
       where: { id: { in: departmentIds } },
-      include: { businessUnit: { include: { site: true } } },
+      select: { id: true, name: true },
     }) : [];
-    const departmentData = departments.map((item) => {
-      const department = departmentRows.find((row) => row.id === item.departmentId);
-      return {
-        name: department?.name ?? 'ไม่ระบุแผนก',
-        count: item._count._all,
-        percent: total ? Math.round(item._count._all * 1000 / total) / 10 : 0,
-        unit: department ? `${department.businessUnit.site.name} · ${department.businessUnit.name}` : '',
-      };
-    }).sort((a, b) => b.count - a.count);
-    const radar = departmentData.length > 8
-      ? [...departmentData.slice(0, 7), {
-          name: 'อื่น ๆ',
-          count: departmentData.slice(7).reduce((sum, item) => sum + item.count, 0),
-          percent: Math.round(departmentData.slice(7).reduce((sum, item) => sum + item.count, 0) * 1000 / (total || 1)) / 10,
-          unit: 'แผนกอื่น',
-        }]
-      : departmentData;
+    const namesById = new Map(departmentRows.map(({ id, name }) => [id, name]));
+    const countsByName = new Map<string, number>();
+    for (const { departmentId, _count } of departments) {
+      const name = namesById.get(departmentId) ?? 'ไม่ระบุแผนก';
+      countsByName.set(name, (countsByName.get(name) ?? 0) + _count._all);
+    }
+    const departmentData = [...countsByName].map(([name, count]) => ({ name, count }));
     const categoryNames = new Map(categories.map((item) => [item.id, item]));
     const pathFor = (id: string) => {
       const names: string[] = [];
@@ -110,7 +259,33 @@ export class ItTicketsService {
     const bars = categoryData.length > 9
       ? [...categoryData.slice(0, 8), { name: 'อื่น ๆ', count: categoryData.slice(8).reduce((sum, item) => sum + item.count, 0) }]
       : categoryData;
-    return { total, departments: radar, categories: bars };
+    return { total, departments: departmentData, categories: bars };
+  }
+
+  async ticketHeatmap(month: unknown, user: Actor) {
+    if (typeof month !== 'string' || !/^20\d{2}-(0[1-9]|1[0-2])$/.test(month))
+      throw new BadRequestException('เดือนต้องอยู่ในรูปแบบ YYYY-MM');
+    const [year, monthNumber] = month.split('-').map(Number);
+    const dayCount = new Date(Date.UTC(year, monthNumber, 0)).getUTCDate();
+    const nextMonth = new Date(Date.UTC(year, monthNumber, 1)).toISOString().slice(0, 10);
+    const start = new Date(`${month}-01T00:00:00+07:00`);
+    const end = new Date(`${nextMonth}T00:00:00+07:00`);
+    const departmentId = scope(user).departmentId ?? null;
+    const rows = await this.prisma.$queryRaw<{ date: string; count: number }[]>`
+      SELECT to_char(created_at AT TIME ZONE 'Asia/Bangkok', 'YYYY-MM-DD') AS date, COUNT(*)::int AS count
+      FROM tickets
+      WHERE created_at >= ${start} AND created_at < ${end}
+        AND (${departmentId}::uuid IS NULL OR department_id = ${departmentId}::uuid)
+      GROUP BY 1
+    `;
+    const byDate = new Map(rows.map(({ date, count }) => [date, count]));
+    return {
+      month,
+      days: Array.from({ length: dayCount }, (_, index) => {
+        const date = `${month}-${String(index + 1).padStart(2, '0')}`;
+        return { date, count: byDate.get(date) ?? 0 };
+      }),
+    };
   }
 
   async trend(periodInput: unknown, user: Actor) {
@@ -219,7 +394,15 @@ export class ItTicketsService {
         take: 20,
         skip: (page - 1) * 20,
         orderBy: { createdAt: sort === 'oldest' ? 'asc' : 'desc' },
-        include: ticketInclude,
+        include: {
+          ...ticketInclude,
+          events: {
+            where: { eventType: 'SUCCESS' },
+            orderBy: { createdAt: 'desc' },
+            take: 1,
+            select: { createdAt: true },
+          },
+        },
       }),
       this.prisma.ticket.count({ where }),
     ]);
@@ -248,7 +431,17 @@ export class ItTicketsService {
         if (entry.ticketId) unread.set(entry.ticketId, (unread.get(entry.ticketId) ?? 0) + entry._count._all);
       }
     }
-    return { items: items.map((item) => ({ ...item, unreadMessageCount: unread.get(item.id) ?? 0 })), total, page, pageSize: 20 };
+    return {
+      items: items.map(({ events, ...item }) => ({
+        ...item,
+        succeededAt: item.status === 'SUCCESS' ? item.resolvedAt ?? events[0]?.createdAt ?? null
+          : item.status === 'CLOSED' ? events[0]?.createdAt ?? null : null,
+        unreadMessageCount: unread.get(item.id) ?? 0,
+      })),
+      total,
+      page,
+      pageSize: 20,
+    };
   }
 
   async detail(id: string) {
@@ -268,20 +461,19 @@ export class ItTicketsService {
     });
     if (!ticket) throw new NotFoundException('ไม่พบงานนี้');
     const categories = await this.prisma.category.findMany({
-      select: { id: true, name: true, parentId: true },
+      select: { id: true, name: true, key: true, parentId: true },
     });
     const byId = new Map(categories.map((category) => [category.id, category]));
-    const path: string[] = [];
+    const categorySegments: { name: string; key: string }[] = [];
     const seen = new Set<string>();
     let categoryId: string | null = ticket.categoryId;
     while (categoryId && byId.has(categoryId) && !seen.has(categoryId)) {
       seen.add(categoryId);
-      const category: { id: string; name: string; parentId: string | null } =
-        byId.get(categoryId)!;
-      path.unshift(category.name);
+      const category: (typeof categories)[number] = byId.get(categoryId)!;
+      categorySegments.unshift({ name: category.name, key: category.key });
       categoryId = category.parentId;
     }
-    return { ...ticket, categoryPath: path.join(' / ') };
+    return { ...ticket, categorySegments, categoryPath: categorySegments.map(({ name }) => name).join(' / ') };
   }
 
   async attachment(id: string, user: Actor) {
@@ -435,10 +627,10 @@ export class ItTicketsService {
       if (!ticket) throw new NotFoundException('ไม่พบงานนี้');
       if (!['NOT_REQUIRED', 'APPROVED'].includes(ticket.approvalStatus)) throw new ConflictException('ต้องได้รับการอนุมัติก่อนดำเนินงาน');
       const allowed = {
-        IN_PROGRESS: ['NEW_TASK', 'PENDING', 'SUCCESS'],
-        PENDING: ['NEW_TASK', 'IN_PROGRESS', 'SUCCESS'],
+        IN_PROGRESS: ['NEW_TASK', 'PENDING'],
+        PENDING: ['NEW_TASK', 'IN_PROGRESS'],
         SUCCESS: ['NEW_TASK', 'IN_PROGRESS', 'PENDING'],
-        CLOSED: ['NEW_TASK', 'IN_PROGRESS', 'PENDING', 'SUCCESS'],
+        CLOSED: ['SUCCESS'],
       } as const;
       if (!(allowed[status] as readonly string[]).includes(ticket.status))
         throw new ConflictException('สถานะงานเปลี่ยนไปแล้ว กรุณาโหลดใหม่');
@@ -457,10 +649,8 @@ export class ItTicketsService {
             ? { resolution, resolvedAt: new Date() }
             : {}),
           ...(status === 'CLOSED'
-            ? { closedAt: new Date(), closedById: actorId, resolution: finalResolution, resolvedAt: ticket.resolvedAt ?? new Date() }
+            ? { closedAt: new Date(), closedById: actorId, resolution: finalResolution }
             : {}),
-          ...((status === 'IN_PROGRESS' || status === 'PENDING') && ticket.status === 'SUCCESS'
-            ? { resolvedAt: null, resolution: null } : {}),
         },
       });
       if (!changed.count)

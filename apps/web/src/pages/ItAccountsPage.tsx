@@ -24,8 +24,9 @@ const blank = {
 export default function ItAccountsPage() {
   const client = useQueryClient();
   const identity = useQuery({ queryKey: ['it-me'], queryFn: me });
-  const readOnly = identity.data?.user.role === 'MANAGER';
-  const allowed = identity.data?.user.role === 'ADMIN' || readOnly;
+  const central = identity.data?.centrallyManaged === true;
+  const allowed = identity.data?.user.role === 'ADMIN' || identity.data?.user.role === 'MANAGER';
+  const readOnly = central || identity.data?.user.role === 'MANAGER';
   const users = useQuery({
     queryKey: ['it', 'accounts'],
     queryFn: () => request<ItUser[]>('/accounts'),
@@ -43,6 +44,26 @@ export default function ItAccountsPage() {
   const [message, setMessage] = useState('');
   const [resetId, setResetId] = useState('');
   const [newPassword, setNewPassword] = useState('');
+  const [savingEmailPreference, setSavingEmailPreference] = useState(false);
+  async function saveEmailPreference(id: string, enabled: boolean) {
+    if (readOnly || savingEmailPreference) return;
+    setSavingEmailPreference(true);
+    setMessage('');
+    try {
+      const result = await request<{ emailNotifications: boolean }>(`/accounts/${id}/email-notifications`, {
+        method: 'POST',
+        body: JSON.stringify({ enabled }),
+      });
+      client.setQueryData<ItUser[]>(['it', 'accounts'], (accounts) =>
+        accounts?.map((account) => account.id === id ? { ...account, ...result } : account),
+      );
+      setMessage('บันทึกการแจ้งเตือนทางอีเมลแล้ว');
+    } catch (e) {
+      setMessage((e as Error).message);
+    } finally {
+      setSavingEmailPreference(false);
+    }
+  }
   async function save(event: React.FormEvent) {
     event.preventDefault();
     if (readOnly) return;
@@ -87,9 +108,9 @@ export default function ItAccountsPage() {
         <div>
           <span className="it-overline">ACCESS MANAGEMENT</span>
           <h1>Account</h1>
-          <p>จัดการบัญชีและสิทธิ์การใช้งาน</p>
+          <p>{central ? 'ดูบัญชีและสิทธิ์การใช้งาน สร้างหรือแก้ไขบัญชีที่ HDC Data Center' : 'จัดการบัญชีและสิทธิ์การใช้งาน'}</p>
         </div>
-        <Button disabled={readOnly}
+        {!central && <Button disabled={readOnly}
           onClick={() => {
             setEditing(null);
             setForm(blank);
@@ -98,7 +119,7 @@ export default function ItAccountsPage() {
           }}
         >
           <Plus size={17} /> สร้าง Account
-        </Button>
+        </Button>}
       </div>
       <div className="account-role-guide">
         <ShieldCheck size={20} />
@@ -298,7 +319,8 @@ export default function ItAccountsPage() {
               <th>Username</th>
               <th>Role</th>
               <th>สถานะ</th>
-              <th>จัดการ</th>
+              {!central && <th>จัดการ</th>}
+              <th>แจ้งเตือนทางอีเมล</th>
             </tr>
           </thead>
           <tbody>
@@ -317,7 +339,7 @@ export default function ItAccountsPage() {
                 <td>{u.username}</td>
                 <td>{roleLabel[u.role]}</td>
                 <td>{u.isActive ? 'เปิดใช้งาน' : 'ปิดใช้งาน'}</td>
-                <td>
+                {!central && <td>
                   <button
                     disabled={readOnly}
                     onClick={() => {
@@ -347,6 +369,21 @@ export default function ItAccountsPage() {
                       รหัสผ่าน
                     </button>
                   )}
+                </td>}
+                <td>
+                  <label className="account-email-notifications">
+                    <input
+                      type="checkbox"
+                      aria-label={`แจ้งเตือนทางอีเมลให้ ${u.fullName}`}
+                      checked={u.emailNotifications === true}
+                      disabled={
+                        readOnly || savingEmailPreference ||
+                        (!u.emailNotifications && (!u.isActive || !u.email || !['ADMIN', 'SUPPORT'].includes(u.role)))
+                      }
+                      onChange={(event) => void saveEmailPreference(u.id, event.target.checked)}
+                    />
+                    {u.emailNotifications ? 'เปิด' : 'ปิด'}
+                  </label>
                 </td>
               </tr>
             ))}

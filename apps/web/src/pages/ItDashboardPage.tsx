@@ -4,17 +4,19 @@ import {
   ArrowRight,
   CircleCheck,
   Clock3,
+  Download,
   Inbox,
   ListTodo,
   PauseCircle,
 } from 'lucide-react';
 import { Link } from 'react-router-dom';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
-import { PriorityBadge } from '@/components/PriorityBadge';
 import { Table, TableCell, TableHead } from '@/components/ui/table';
-import { dashboard, dashboardBreakdown, dashboardTrend, me } from '@/features/it/api';
+import { dashboard, dashboardBreakdown, dashboardTrend, me, request } from '@/features/it/api';
+import type { SlaSummary } from '@/features/it/sla-report';
 import { OnlineAccounts } from '@/features/it/AccountProfile';
 import { StatusTrendChart } from '@/features/it/StatusTrendChart';
+import { TicketHeatmap } from '@/features/it/TicketHeatmap';
 import { DashboardBreakdownCharts } from '@/features/it/DashboardBreakdownCharts';
 import ItTeamChat from '@/features/it/ItTeamChat';
 import { StatusBadge } from '@/features/it/StatusBadge';
@@ -25,6 +27,24 @@ const icons = [Inbox, ListTodo, PauseCircle, CircleCheck, Clock3];
 export default function ItDashboardPage() {
   const identity = useQuery({ queryKey: ['it-me'], queryFn: me });
   const [period, setPeriod] = useState<TrendPeriod>('week');
+  const [downloading, setDownloading] = useState(false);
+  const [downloadError, setDownloadError] = useState('');
+  async function downloadSla() {
+    setDownloading(true);
+    setDownloadError('');
+    try {
+      const [summary, { createSlaPdf }] = await Promise.all([
+        request<SlaSummary>('/dashboard/sla'),
+        import('@/features/it/sla-report'),
+      ]);
+      const pdf = await createSlaPdf(summary);
+      pdf.save(`cj-it-ticket-summary-${new Intl.DateTimeFormat('en-CA', { timeZone: 'Asia/Bangkok' }).format(new Date(summary.to))}.pdf`);
+    } catch {
+      setDownloadError('ดาวน์โหลดรายงาน SLA ไม่สำเร็จ กรุณาลองอีกครั้ง');
+    } finally {
+      setDownloading(false);
+    }
+  }
   const data = useQuery({
     queryKey: ['it', 'dashboard'],
     queryFn: dashboard,
@@ -134,7 +154,6 @@ export default function ItDashboardPage() {
                       <TableHead>หมายเลข</TableHead>
                       <TableHead>หัวข้อ</TableHead>
                       <TableHead>หน่วยงาน</TableHead>
-                      <TableHead>ความสำคัญ</TableHead>
                       <TableHead>สถานะ</TableHead>
                       <TableHead>วันที่แจ้ง</TableHead>
                     </tr>
@@ -155,9 +174,6 @@ export default function ItDashboardPage() {
                           {ticket.department.businessUnit.name}
                         </TableCell>
                         <TableCell>
-                          <PriorityBadge priority={ticket.priority} />
-                        </TableCell>
-                        <TableCell>
                           <StatusBadge status={ticket.status} />
                         </TableCell>
                         <TableCell>
@@ -173,6 +189,7 @@ export default function ItDashboardPage() {
               )}
             </CardContent>
           </Card>
+          <TicketHeatmap />
         </div>
         {identity.data?.user.role !== 'DEPARTMENT' && (
           <aside className="it-dashboard-side">
@@ -180,6 +197,12 @@ export default function ItDashboardPage() {
           </aside>
         )}
       </div>
+      <footer className="mt-5 flex flex-wrap items-center justify-end gap-3">
+        {downloadError && <p role="alert" className="it-form-error">{downloadError}</p>}
+        <button type="button" className="it-text-link text-sm" disabled={downloading} onClick={() => void downloadSla()}>
+          <Download size={15} aria-hidden="true" /> {downloading ? 'กำลังสร้างรายงาน…' : 'ดาวน์โหลดรายงาน SLA (PDF)'}
+        </button>
+      </footer>
     </>
   );
 }

@@ -288,7 +288,29 @@
 .chat-emoji { position: relative; }
 .chat-emoji-trigger { display: grid; place-items: center; width: 44px; min-height: 44px; padding: 0 !important; border: 0; border-radius: 9px; background: transparent; color: #40596d; cursor: pointer; }
 .chat-emoji-trigger:hover { background: #eef6fc; color: #0069a9; }
-.chat-emoji-picker { position: absolute; z-index: 30; left: 0; bottom: 50px; display: grid; grid-template-columns: repeat(8, 34px); gap: 3px; width: max-content; max-width: min(310px, calc(100vw - 40px)); padding: 9px; border: 1px solid #d8e3ec; border-radius: 12px; background: white; box-shadow: 0 12px 35px #17354f2b; }
+.chat-emoji-picker {
+  position: fixed;
+  z-index: 1100;
+  box-sizing: border-box;
+  overflow: auto;
+  overscroll-behavior: contain;
+  padding: 9px;
+  border: 1px solid #d8e3ec;
+  border-radius: 12px;
+  background: white;
+  box-shadow: 0 12px 35px #17354f2b;
+  scrollbar-width: thin;
+  scrollbar-color: #82a9c5 #edf4f9;
+}
+.chat-emoji-grid {
+  display: grid;
+  grid-auto-flow: column;
+  grid-template-rows: repeat(4, 34px);
+  grid-auto-columns: 34px;
+  gap: 4px;
+  width: max-content;
+  padding-inline-end: 2px;
+}
 .chat-emoji-picker button { min-height: 34px !important; height: 34px !important; padding: 0 !important; border: 0; border-radius: 7px; background: transparent; font-size: 21px; cursor: pointer; }
 .chat-emoji-picker button:hover { background: #eaf4fb; transform: scale(1.08); }
 .helpdesk-chat-sender {

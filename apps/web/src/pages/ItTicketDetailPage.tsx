@@ -6,7 +6,6 @@ import { Button } from '@/components/ui/button';
 import { staff, ticket, me, request } from '@/features/it/api';
 import ItTeamChat from '@/features/it/ItTeamChat';
 import { StatusBadge } from '@/features/it/StatusBadge';
-import { PriorityBadge } from '@/components/PriorityBadge';
 import { type ItStatus, type ItTicket } from '@/features/it/types';
 import { TicketTimeline } from '@/components/TicketTimeline';
 import { CopyTicketButton } from '@/features/it/CopyTicketButton';
@@ -88,7 +87,7 @@ export default function ItTicketDetailPage() {
           <article className="ticket-slip">
             <header className="ticket-slip-header">
               <div><small>CJ LOGISTICS · IT HELPDESK</small><div className="ticket-slip-number"><h1>{item.ticketNumber}</h1><CopyTicketButton ticket={item} /></div><time>{date(item.createdAt)}</time></div>
-              <div className="ticket-slip-badges"><StatusBadge status={item.status} /><PriorityBadge priority={item.priority} /></div>
+              <div className="ticket-slip-badges"><StatusBadge status={item.status} /></div>
             </header>
             <h2 className="ticket-slip-title">{item.title}</h2>
             {item.approvalStatus && item.approvalStatus !== 'NOT_REQUIRED' && <section style={{ padding: 14, background: '#fff6da', borderRadius: 8 }}><strong>{approvalLabels[item.approvalStatus]}</strong><p>หัวหน้างาน: {item.approverEmail}</p><Link to="/it/approvals">เปิดรายการ Approve</Link></section>}
@@ -121,7 +120,7 @@ export default function ItTicketDetailPage() {
                 <div className="ticket-assignment"><select id="ticket-assignee" value={assigneeId} onChange={(event) => { setAssignee(event.target.value); setNotice(''); }} disabled={staffList.isPending || staffList.isError || busy || closed}><option value="">เลือกเจ้าหน้าที่ IT</option>{staffList.data?.map((user) => <option key={user.id} value={user.id}>{user.fullName}</option>)}</select><button type="button" onClick={() => { setAssignee(identity.data!.user.id); setNotice(''); }}>รับเอง</button></div>
                 {staffList.isError && <p role="alert">โหลดรายชื่อไม่ได้ <button type="button" onClick={() => void staffList.refetch()}>ลองอีกครั้ง</button></p>}
                 <label>เปลี่ยนสถานะ</label>
-                <div className="ticket-status-picker" role="group" aria-label="เลือกสถานะเคส">{actions.map((action) => <button key={action.status} type="button" data-status={action.status} aria-pressed={target === action.status} disabled={busy || closed || (action.status === 'CLOSED' && !isAdmin)} onClick={() => { setSelected(action.status); setError(''); setNotice(''); }}><strong>{action.label}</strong><small>{action.status === 'CLOSED' && !isAdmin ? 'Administrator เท่านั้น' : action.hint}</small></button>)}</div>
+                <div className="ticket-status-picker" role="group" aria-label="เลือกสถานะเคส">{actions.map((action) => <button key={action.status} type="button" data-status={action.status} aria-pressed={target === action.status} disabled={busy || closed || (item.status === 'SUCCESS' ? action.status !== 'CLOSED' || !isAdmin : action.status === 'CLOSED')} onClick={() => { setSelected(action.status); setError(''); setNotice(''); }}><strong>{action.label}</strong><small>{action.status === 'CLOSED' && !isAdmin ? 'Administrator เท่านั้น' : action.hint}</small></button>)}</div>
                 {statusChanged && target === 'PENDING' && <label htmlFor="ticket-pending">สิ่งที่กำลังรอ<textarea id="ticket-pending" value={reason} onChange={(e) => setReason(e.target.value)} minLength={3} maxLength={1000} required placeholder="เช่น รออะไหล่ / รอผู้แจ้งยืนยัน" /></label>}
                 {statusChanged && requiresResult && <label htmlFor="ticket-result">วิธีแก้ไข / ผลการดำเนินงาน<textarea id="ticket-result" value={result} onChange={(e) => setResolution(e.target.value)} minLength={3} maxLength={5000} required placeholder="ระบุสิ่งที่ตรวจสอบและวิธีแก้ไข" /></label>}
                 {statusChanged && target === 'CLOSED' && <p className="ticket-close-hint">การบันทึกจะปิดเคส พร้อมเก็บผู้ปิดและเวลาปิดงาน</p>}

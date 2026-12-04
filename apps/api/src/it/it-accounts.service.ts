@@ -1,3 +1,4 @@
+import { accountManagementMessage, centralAccountFields, centralAccounts, centrallyManaged, type CentralAccount } from './data-center-accounts';
 import {
   BadRequestException,
   ForbiddenException,
@@ -69,9 +70,24 @@ export class ItAccountsService {
   }
   async list(user: Actor) {
     if (user.role !== 'MANAGER') admin(user);
+    if (centrallyManaged()) {
+      const accounts = await centralAccounts<CentralAccount[]>();
+      const local = await this.db.itUser.findMany({
+        where: { id: { in: accounts.map(({ id }) => id) } },
+        select: { ...safeUser, emailNotifications: true },
+      });
+      const byId = new Map(local.map(row => [row.id, row]));
+      return accounts.map((account) => {
+        const row = byId.get(account.id);
+        return effective({
+          avatarId: null, coverId: null, presence: 'OFFLINE', lastSeenAt: null, emailNotifications: false,
+          ...row, ...centralAccountFields(account), id: account.id,
+        });
+      });
+    }
     return (
       await this.db.itUser.findMany({
-        select: { ...safeUser, isActive: true },
+        select: { ...safeUser, isActive: true, emailNotifications: true },
         orderBy: { fullName: 'asc' },
       })
     ).map(effective);
@@ -85,7 +101,31 @@ export class ItAccountsService {
       })
     ).map(effective);
   }
+  async setEmailNotifications(user: Actor, id: string, body: unknown) {
+    if (centrallyManaged()) throw new ForbiddenException(accountManagementMessage);
+    admin(user);
+    const { enabled } = input(body);
+    if (typeof enabled !== 'boolean')
+      throw new BadRequestException('กรุณาระบุการตั้งค่าแจ้งเตือนทางอีเมล');
+    const updated = await this.db.itUser.updateMany({
+      where: {
+        id,
+        ...(enabled ? {
+          isActive: true,
+          role: { in: ['ADMIN', 'SUPPORT'] },
+          email: { not: null },
+        } : {}),
+      },
+      data: { emailNotifications: enabled },
+    });
+    if (!updated.count) {
+      if (!(await this.db.itUser.count({ where: { id } }))) throw new NotFoundException();
+      throw new BadRequestException('เปิดแจ้งเตือนได้เฉพาะบัญชี IT ที่เปิดใช้งานและมีอีเมล');
+    }
+    return { emailNotifications: enabled };
+  }
   async create(user: Actor, body: unknown) {
+    if (centrallyManaged()) throw new ForbiddenException(accountManagementMessage);
     admin(user);
     const b = input(body);
     const employeeId =
@@ -159,6 +199,7 @@ export class ItAccountsService {
     return username;
   }
   async update(user: Actor, id: string, body: unknown) {
+    if (centrallyManaged()) throw new ForbiddenException(accountManagementMessage);
     admin(user);
     const b = input(body);
     const target = await this.db.itUser.findUnique({ where: { id } });
@@ -179,6 +220,8 @@ export class ItAccountsService {
           ...fields,
           username,
           ...(typeof b.isActive === 'boolean' ? { isActive: b.isActive } : {}),
+          ...(!fields.email || b.isActive === false || !['ADMIN', 'SUPPORT'].includes(fields.role)
+            ? { emailNotifications: false } : {}),
         },
         select: safeUser,
       });
@@ -190,6 +233,7 @@ export class ItAccountsService {
     });
   }
   async resetPassword(user: Actor, id: string, body: unknown) {
+    if (centrallyManaged()) throw new ForbiddenException(accountManagementMessage);
     const b = input(body);
     if (id !== user.id) admin(user);
     const target = await this.db.itUser.findUnique({ where: { id } });
@@ -222,6 +266,7 @@ export class ItAccountsService {
       lastSeenAt: Date;
     } = { lastSeenAt: new Date() };
     if (b.fullName !== undefined) {
+      if (centrallyManaged()) throw new ForbiddenException(accountManagementMessage);
       if (
         typeof b.fullName !== 'string' ||
         !b.fullName.trim() ||

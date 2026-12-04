@@ -1,9 +1,10 @@
 import { useChatNotifications } from '@/features/it/useChatNotifications';
 import { ChatSoundButton } from '@/features/chat/ChatView';
+import { NotificationToast, useNotificationToast } from '@/features/chat/NotificationToast';
 import { useEffect, useRef } from 'react';
 import { playChatSound } from '@/features/chat/sound';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
-import { LayoutDashboard, ListTodo, LogOut, Tags, Users } from 'lucide-react';
+import { ChartNoAxesColumn, LayoutDashboard, ListTodo, LogOut, Settings, Tags, Users } from 'lucide-react';
 import { Link, NavLink, Outlet, useNavigate } from 'react-router-dom';
 import { Button } from '@/components/ui/button';
 import { heartbeat, ItApiError, logout, me, request } from '@/features/it/api';
@@ -22,16 +23,20 @@ export default function ItLayout() {
     staleTime: 60_000,
   });
   const manager = identity.data?.user.role === 'MANAGER';
-  const notifications = useChatNotifications(manager ? undefined : identity.data?.user.id);
+  const { toast, showToast } = useNotificationToast();
+  const notifications = useChatNotifications(manager ? undefined : identity.data?.user.id, showToast);
   const approvals = useQuery({ queryKey: ['it', 'approvals'], queryFn: () => request<ApprovalItem[]>('/approvals'), enabled: !!identity.data && identity.data.user.role !== 'DEPARTMENT', refetchInterval: 5000 });
   const approvalCount = (approvals.data ?? []).filter((t) => ['PENDING', 'EVIDENCE_PENDING', 'NEEDS_INFO'].includes(t.approvalStatus)).length;
   const previousApprovals = useRef<Set<string> | null>(null);
   useEffect(() => {
     if (!manager || !approvals.data) { previousApprovals.current = null; return; }
     const pending = new Set(approvals.data.filter((t) => ['PENDING', 'NEEDS_INFO'].includes(t.approvalStatus)).map((t) => t.id));
-    if (previousApprovals.current && [...pending].some((id) => !previousApprovals.current!.has(id))) playChatSound();
+    if (previousApprovals.current && [...pending].some((id) => !previousApprovals.current!.has(id))) {
+      playChatSound('approval');
+      showToast('มีรายการรออนุมัติใหม่');
+    }
     previousApprovals.current = pending;
-  }, [manager, approvals.data]);
+  }, [manager, approvals.data, showToast]);
   useEffect(() => {
     if (!identity.data) return;
     const ping = () => {
@@ -66,6 +71,7 @@ export default function ItLayout() {
     );
   return (
     <div className="it-shell">
+      <NotificationToast toast={toast} />
       <aside className="it-sidebar">
         <Link className="it-brand" to="/it/dashboard">
           <img src="/brand/cj-logistics.svg" alt="CJ Logistics" />
@@ -85,11 +91,23 @@ export default function ItLayout() {
           <NavLink
             to="/it/tickets"
             className={({ isActive }) =>
-              `it-nav-link${isActive ? ' active' : ''}`
+              `it-nav-link${isActive ? ' active' : ''}${notifications.newTaskCount > 0 ? ' it-nav-link-new-task' : ''}`
             }
           >
             <ListTodo size={19} /> Task
+            {notifications.newTaskCount > 0 && (
+              <span
+                className="it-new-task-badge"
+                role="status"
+                aria-label={`งานใหม่ ${notifications.newTaskCount} รายการ`}
+              >
+                งานใหม่ {notifications.newTaskCount > 99 ? '99+' : notifications.newTaskCount}
+              </span>
+            )}
             {notifications.unreadCount > 0 && <span className="task-unread-badge" role="status" aria-label={`ข้อความที่ยังไม่อ่าน ${notifications.unreadCount} ข้อความ`}>{notifications.unreadCount > 99 ? '99+' : notifications.unreadCount}</span>}
+          </NavLink>
+          <NavLink to="/it/state" className="it-nav-link">
+            <ChartNoAxesColumn size={19} aria-hidden="true" /> State
           </NavLink>
           {['ADMIN', 'MANAGER'].includes(identity.data.user.role) && (
             <NavLink
@@ -109,6 +127,11 @@ export default function ItLayout() {
               }
             >
               <Tags size={19} /> หัวข้อแจ้งปัญหา
+            </NavLink>
+          )}
+          {identity.data.user.role !== 'DEPARTMENT' && (
+            <NavLink to="/it/settings" className="it-nav-link">
+              <Settings size={19} aria-hidden="true" /> ตั้งค่าเว็บไซต์
             </NavLink>
           )}
         </nav>

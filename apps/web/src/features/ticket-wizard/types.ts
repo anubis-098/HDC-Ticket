@@ -25,12 +25,12 @@ export interface TicketDraft {
   requesterEmail: string;
   title: string;
   description: string;
-  priority: 'HIGH' | 'MEDIUM' | 'LOW';
   location: string;
   website: string;
 }
 export interface Receipt {
   categoryPath?: string;
+  categoryPathEn?: string;
   ticketNumber: string;
   createdAt: string;
 }
@@ -47,7 +47,6 @@ export const emptyDraft: TicketDraft = {
   requesterEmail: '',
   title: '',
   description: '',
-  priority: 'MEDIUM',
   location: '',
   website: '',
 };

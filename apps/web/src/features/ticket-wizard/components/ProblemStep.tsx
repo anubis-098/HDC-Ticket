@@ -1,3 +1,4 @@
+import { usePublicLanguage } from '@/app/public-language';
 import { useFormContext, useWatch } from 'react-hook-form';
 import type { TicketDraft } from '../types';
 import { DescriptionEditor } from './DescriptionEditor';
@@ -15,26 +16,21 @@ export function ProblemStep({
   files: File[];
   onFilesChange: (files: File[]) => void;
 }) {
+  const { t } = usePublicLanguage();
   const [fileError, setFileError] = useState('');
   const attachments = useRef<HTMLDivElement>(null);
-  const {
-    control,
-    register,
-    clearErrors,
-    formState: { errors },
-  } = useFormContext<TicketDraft>();
-  const priority = useWatch({ control, name: 'priority' });
+  const { control } = useFormContext<TicketDraft>();
   const evidenceSelected = useWatch({ control, name: 'approvalMethod' }) === 'EVIDENCE';
   return (
     <div className="form-fields" onPaste={(event) => {
       const pasted = Array.from(event.clipboardData.files);
       if (!pasted.length) return;
       event.preventDefault();
-      if (files.length + pasted.length > 6 || pasted.some((file) => !file.size || file.size > 20 * 1024 * 1024) || [...files, ...pasted].reduce((total, file) => total + file.size, 0) > 80 * 1024 * 1024) { setFileError('แนบได้สูงสุด 6 ไฟล์ ไฟล์ละไม่เกิน 20 MB และรวมไม่เกิน 80 MB'); return; }
+      if (files.length + pasted.length > 6 || pasted.some((file) => !file.size || file.size > 20 * 1024 * 1024) || [...files, ...pasted].reduce((total, file) => total + file.size, 0) > 80 * 1024 * 1024) { setFileError(t('แนบได้สูงสุด 6 ไฟล์ ไฟล์ละไม่เกิน 20 MB และรวมไม่เกิน 80 MB', "Attach up to 6 files, 20 MB each and 80 MB total.")); return; }
       setFileError(''); onFilesChange([...files, ...pasted]);
     }}>
       <div className="problem-category-summary">
-        <span>หัวข้อที่เลือก</span>
+        <span>{t("หัวข้อที่เลือก", "Selected category")}</span>
         <strong>{categoryPath}</strong>
       </div>
       <DescriptionEditor />
@@ -44,44 +40,11 @@ export function ProblemStep({
           attachments.current?.focus({ preventScroll: true });
         });
       }} />
-      <div className="form-field priority-field">
-        <label htmlFor="priority">ลำดับความสำคัญของเคส</label>
-        <div
-          className={`report-priority-control priority-${(priority || 'MEDIUM').toLowerCase()}`}
-        >
-          <span className="priority-dot" aria-hidden="true" />
-          <select
-            id="priority"
-            className={`priority-select priority-${(priority || 'MEDIUM').toLowerCase()}`}
-            aria-invalid={Boolean(errors.priority)}
-            aria-describedby={errors.priority ? 'priority-error' : undefined}
-            {...register('priority', {
-              onChange: () => clearErrors('priority'),
-            })}
-          >
-            <option value="HIGH">High — เร่งด่วน</option>
-            <option value="MEDIUM">Medium — ปกติ</option>
-            <option value="LOW">Low — ไม่เร่งด่วน</option>
-          </select>
-        </div>
-        <small>
-          {priority === 'HIGH'
-            ? 'เร่งด่วน · ส่งผลกระทบต่อการทำงาน ต้องการความช่วยเหลือโดยเร็ว'
-            : priority === 'LOW'
-              ? 'ไม่เร่งด่วน · ยังสามารถทำงานต่อได้'
-              : 'ปกติ · ต้องการความช่วยเหลือตามลำดับงาน'}
-        </small>
-        {errors.priority && (
-          <p id="priority-error" className="field-error" role="alert">
-            {errors.priority.message}
-          </p>
-        )}
-      </div>
       <div ref={attachments} tabIndex={-1} className="report-attachments" style={evidenceSelected ? { padding: 16, border: '2px solid #168bc0', borderRadius: 12, background: '#f0f9ff', boxShadow: '0 0 0 4px #168bc020' } : undefined}>
-        {evidenceSelected && <p role="status" style={{ color: '#076b9a', fontWeight: 600, marginBottom: 12 }}>แนบหลักฐานการยืนยันที่นี่</p>}
+        {evidenceSelected && <p role="status" style={{ color: '#076b9a', fontWeight: 600, marginBottom: 12 }}>{t("แนบหลักฐานการยืนยันที่นี่", "Attach proof of approval here.")}</p>}
         <label htmlFor="report-files">
-          <Paperclip size={17} /> แนบรูปหรือไฟล์{' '}
-          <small>ไม่เกิน 20 MB ต่อไฟล์ · สูงสุด 6 ไฟล์ · รวมไม่เกิน 80 MB</small>
+          <Paperclip size={17} /> {t("แนบรูปหรือไฟล์", "Attach an image or file")}{' '}
+          <small>{t("ไม่เกิน 20 MB ต่อไฟล์ · สูงสุด 6 ไฟล์ · รวมไม่เกิน 80 MB", "Up to 20 MB each, 6 files and 80 MB total")}</small>
         </label>
         <input
           id="report-files"
@@ -91,7 +54,7 @@ export function ProblemStep({
             const selected = Array.from(event.target.files ?? []);
             event.target.value = '';
             if ([...files, ...selected].reduce((total, file) => total + file.size, 0) > 80 * 1024 * 1024) {
-              setFileError('ขนาดไฟล์รวมต้องไม่เกิน 80 MB');
+              setFileError(t('ขนาดไฟล์รวมต้องไม่เกิน 80 MB', "Attachments must total 80 MB or less."));
               return;
             }
             if (
@@ -99,11 +62,11 @@ export function ProblemStep({
                 (file) => !file.size || file.size > 20 * 1024 * 1024,
               )
             ) {
-              setFileError('ไฟล์แต่ละไฟล์ต้องมีขนาดไม่เกิน 20 MB');
+              setFileError(t('ไฟล์แต่ละไฟล์ต้องมีขนาดไม่เกิน 20 MB', "Each file must be 20 MB or smaller."));
               return;
             }
             if (files.length + selected.length > 6) {
-              setFileError('แนบได้สูงสุด 6 ไฟล์');
+              setFileError(t('แนบได้สูงสุด 6 ไฟล์', "You can attach up to 6 files."));
               return;
             }
             setFileError('');
@@ -128,7 +91,7 @@ export function ProblemStep({
                 <small>{(file.size / 1024 / 1024).toFixed(1)} MB</small>
                 <button
                   type="button"
-                  aria-label={`นำ ${file.name} ออก`}
+                  aria-label={t(`นำ ${file.name} ออก`, `Remove ${file.name}`)}
                   onClick={() =>
                     onFilesChange(files.filter((_, i) => i !== index))
                   }

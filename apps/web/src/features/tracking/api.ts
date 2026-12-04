@@ -1,3 +1,4 @@
+import { publicText } from '@/app/public-language';
 import type { ItStatus } from '@/features/it/types';
 import type { TicketPriority } from '@/components/PriorityBadge';
 
@@ -33,6 +34,7 @@ export type TrackingDetail = TrackingTicket & {
   department: TrackingDepartment;
   description: string;
   categoryPath: string;
+  categorySegments?: { name: string; key: string }[];
   pendingReason: string | null;
   resolution: string | null;
   resolvedAt: string | null;
@@ -64,11 +66,11 @@ export async function trackingRequest<T>(
   });
   const result = await response.json().catch(() => null);
   if (!response.ok)
-    throw new Error(result?.message || 'โหลดข้อมูลไม่สำเร็จ กรุณาลองอีกครั้ง');
+    throw new Error(result?.message || publicText('โหลดข้อมูลไม่สำเร็จ กรุณาลองอีกครั้ง', "Could not load data. Please try again."));
   return result as T;
 }
 export async function uploadTrackingChatAttachment(departmentId: string, ticketId: string, file: File) {
-  if (!file.size || file.size > 20 * 1024 * 1024) throw new Error('ไฟล์ต้องมีขนาดไม่เกิน 20 MB');
+  if (!file.size || file.size > 20 * 1024 * 1024) throw new Error(publicText('ไฟล์ต้องมีขนาดไม่เกิน 20 MB', "Files must be 20 MB or smaller."));
   const body = new FormData();
   body.append('file', file);
   return trackingRequest<{ id: string; fileName: string; mime: string; size: number }>(`${departmentId}/tickets/${ticketId}/chat-attachments`, { method: 'POST', body });

@@ -1,5 +1,9 @@
 import 'reflect-metadata';
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
+import { ItLiveService } from '../src/it/it-live.service';
+import type { M365MailService } from '../src/mail/m365-mail.service';
+import type { PrismaService } from '../src/prisma/prisma.service';
+import { PublicTicketsService } from '../src/public-tickets/public-tickets.service';
 import { validateTicketInput } from '../src/public-tickets/ticket-input';
 import { SubmissionLimiter } from '../src/public-tickets/submission-limiter';
 
@@ -63,4 +67,51 @@ describe('shared-office submission limits', () => {
     expect(() => limiter.consume('other-office', 1)).not.toThrow();
     expect(() => limiter.consume('office', 600_001)).not.toThrow();
   });
+});
+
+it.each([
+  { approvalMethod: '', expectedMethod: 'SYSTEM', expectedStatus: 'PENDING' },
+  { approvalMethod: 'EVIDENCE', expectedMethod: 'EVIDENCE', expectedStatus: 'EVIDENCE_PENDING' },
+])('routes a report with an attachment to $expectedMethod approval', async ({
+  approvalMethod, expectedMethod, expectedStatus,
+}) => {
+  const manager = { id: 'manager' };
+  const create = vi.fn(({ data }: { data: { requestHash: string; ticketNumber: string } }) => ({
+    createdAt: new Date(),
+    ...data,
+  }));
+  const tx = {
+    department: { findFirst: vi.fn().mockResolvedValue({}) },
+    category: { findFirst: vi.fn().mockResolvedValue({ approvalPolicy: 'REQUIRED' }), count: vi.fn().mockResolvedValue(0) },
+    itUser: { findMany: vi.fn().mockResolvedValue(approvalMethod ? [] : [manager]) },
+    ticketCounter: { upsert: vi.fn().mockResolvedValue({ value: 1 }) },
+    employee: { upsert: vi.fn() },
+    ticket: { create },
+  };
+  const findUnique = vi.fn().mockResolvedValue(null);
+  const prisma = {
+    ticket: { findUnique },
+    $transaction: (run: (transaction: typeof tx) => unknown) => run(tx),
+  } as unknown as PrismaService;
+  const mail = { send: vi.fn() } as unknown as M365MailService;
+  const live = new ItLiveService();
+  const notify = vi.spyOn(live, 'notify');
+  const service = new PublicTicketsService(prisma, new SubmissionLimiter(), mail, live);
+  const buffer = Buffer.from('supporting file');
+  const draft = { ...body, approverEmail: 'manager@example.com', approvalMethod };
+  const requestId = '11111111-1111-4111-8111-111111111115';
+  const files = [{ buffer, size: buffer.length, originalname: 'attached.txt' }];
+
+  const receipt = await service.submit(draft, requestId, 'office', files);
+
+  expect(create).toHaveBeenCalledWith({
+    data: expect.objectContaining({
+      approvalMethod: expectedMethod,
+      approvalStatus: expectedStatus,
+    }),
+  });
+  expect(notify).toHaveBeenCalledTimes(1);
+  findUnique.mockResolvedValueOnce(create.mock.results[0].value);
+  expect(await service.submit(draft, requestId, 'office', files)).toEqual(receipt);
+  expect(notify).toHaveBeenCalledTimes(1);
 });

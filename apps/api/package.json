@@ -1,6 +1,6 @@
 {
   "name": "@helpdesk/api",
-  "version": "0.1.0",
+  "version": "0.2.0",
   "private": true,
   "scripts": {
     "dev": "nest start --watch",
@@ -12,7 +12,8 @@
     "db:migrate": "prisma migrate deploy",
     "db:seed": "tsx prisma/seed.ts",
     "db:verify": "tsx prisma/verify.ts",
-    "it:create-admin": "tsx prisma/create-it-admin.ts"
+    "it:create-admin": "tsx prisma/create-it-admin.ts",
+    "it:check-data-center": "tsx prisma/check-data-center-accounts.ts"
   },
   "prisma": {
     "seed": "tsx prisma/seed.ts"
@@ -25,6 +26,7 @@
     "argon2": "^0.44.0",
     "dotenv": "^17.2.0",
     "helmet": "^8.1.0",
+    "nodemailer": "^10.6.3",
     "reflect-metadata": "^0.2.2",
     "rxjs": "^7.8.2"
   },
@@ -32,6 +34,7 @@
     "@nestjs/cli": "^11.0.0",
     "@nestjs/testing": "^11.1.0",
     "@types/node": "^24.0.0",
+    "@types/nodemailer": "^8.0.2",
     "@types/supertest": "^6.0.3",
     "prisma": "6.19.0",
     "supertest": "^7.1.0",

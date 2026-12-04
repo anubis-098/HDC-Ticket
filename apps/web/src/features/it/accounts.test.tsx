@@ -25,14 +25,14 @@ const user = {
   role: 'ADMIN' as const,
   presence: 'ONLINE',
 };
-function mount(component: React.ReactNode) {
+function mount(component: React.ReactNode, centrallyManaged = false) {
   const client = new QueryClient({
     defaultOptions: {
       queries: { retry: false, staleTime: Infinity },
       mutations: { retry: false },
     },
   });
-  client.setQueryData(['it-me'], { user });
+  client.setQueryData(['it-me'], { user, centrallyManaged });
   return render(
     <QueryClientProvider client={client}>
       <MemoryRouter>{component}</MemoryRouter>
@@ -60,6 +60,32 @@ beforeEach(() => {
   vi.mocked(api.chatMessages).mockResolvedValue({ messages: [] });
 });
 describe('Account and chat UI', () => {
+  it('shows centrally managed accounts without any write controls', async () => {
+    vi.mocked(api.request).mockImplementation(async (path) => path === '/accounts'
+      ? [{ ...user, isActive: true, email: 'central@example.com' }]
+      : []);
+    mount(<ItAccountsPage />, true);
+    expect(await screen.findByText('central@example.com')).toBeInTheDocument();
+    expect(screen.getByText(/สร้างหรือแก้ไขบัญชีที่ HDC Data Center/)).toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: 'สร้าง Account' })).not.toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: 'แก้ไข' })).not.toBeInTheDocument();
+    expect(screen.getByRole('checkbox', { name: 'แจ้งเตือนทางอีเมลให้ Test Admin' })).toBeDisabled();
+  });
+  it('saves an email notification checkbox without editing the account profile', async () => {
+    vi.mocked(api.request).mockImplementation(async (path) => {
+      if (path === '/accounts') return [{ ...user, email: 'admin@example.com', isActive: true }];
+      if (path === '/accounts/admin/email-notifications') return { emailNotifications: true };
+      return [];
+    });
+    mount(<ItAccountsPage />);
+    const preference = await screen.findByRole('checkbox', { name: 'แจ้งเตือนทางอีเมลให้ Test Admin' });
+    expect(preference).not.toBeChecked();
+    fireEvent.click(preference);
+    await waitFor(() => expect(preference).toBeChecked());
+    expect(api.request).toHaveBeenCalledWith('/accounts/admin/email-notifications', {
+      method: 'POST', body: JSON.stringify({ enabled: true }),
+    });
+  });
   it('creates an account form with department dropdown and optional email indicator', async () => {
     mount(<ItAccountsPage />);
     fireEvent.click(
@@ -69,7 +95,7 @@ describe('Account and chat UI', () => {
       'maxlength',
       '8',
     );
-    expect(screen.getByLabelText(/อีเมล/)).not.toBeRequired();
+    expect(screen.getByRole('textbox', { name: /อีเมล/ })).not.toBeRequired();
     expect(screen.getByLabelText('ไม่บังคับ')).toBeInTheDocument();
     expect(
       await screen.findByRole('option', { name: 'CDC / Support / IT Support' }),

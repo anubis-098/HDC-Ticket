@@ -27,7 +27,8 @@ describe('department tracking', () => {
       } else if (url.includes('/tickets/ticket')) result = { ...ticket, department, description: 'กระดาษติด', categoryPath: 'อุปกรณ์ / เครื่องพิมพ์', attachments: [], pendingReason: null, resolution: null };
       else {
         const status = new URL(url, 'http://localhost').searchParams.get('status');
-        result = { department, items: status === 'NEW_TASK' ? [ticket] : [], total: status === 'NEW_TASK' ? 1 : 0, pageSize: 20 };
+        const items = !status || status === 'NEW_TASK' ? [ticket] : [];
+        result = { department, items, total: items.length, pageSize: 20 };
       }
       return new Response(JSON.stringify(result), { status: 200 });
     }));
@@ -36,12 +37,13 @@ describe('department tracking', () => {
     await screen.findByRole('option', { name: 'CDC' });
     fireEvent.change(screen.getByLabelText('พื้นที่'), { target: { value: 'site' } });
     await screen.findByRole('option', { name: 'Fresh Food' });
+    fireEvent.change(screen.getByLabelText('หน่วยงาน'), { target: { value: 'unit' } });
     await screen.findByRole('option', { name: 'Inventory Fresh' });
     fireEvent.change(screen.getByLabelText('แผนก'), { target: { value: 'dep' } });
-    fireEvent.change(screen.getByLabelText('หน่วยงาน'), { target: { value: 'unit' } });
     fireEvent.click(screen.getByRole('button', { name: 'ดูงานของแผนก' }));
-    expect(await screen.findByText('New Task')).toBeInTheDocument();
-    expect(screen.queryByRole('button', { name: 'ทั้งหมด' })).not.toBeInTheDocument();
+    expect(await screen.findByRole('heading', { name: 'ล่าสุด · เรียงตามวันที่แจ้ง' })).toBeInTheDocument();
+    fireEvent.click(screen.getByRole('button', { name: 'แยกหมวดหมู่' }));
+    expect(await screen.findByRole('heading', { name: 'New Task' })).toBeInTheDocument();
     const headings = screen.getAllByRole('heading', { level: 2 }).map((node) => node.textContent);
     expect(headings.indexOf('New Task')).toBeLessThan(headings.indexOf('Closed'));
     fireEvent.click(await screen.findByRole('link', { name: /CJL-000123/ }));

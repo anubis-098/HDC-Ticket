@@ -1,4 +1,4 @@
-﻿import { describe, expect, it } from 'vitest';
+import { describe, expect, it } from 'vitest';
 import { IncomingMessageTracker } from './incoming-messages';
 
 const message = (id: string, second: number) => ({

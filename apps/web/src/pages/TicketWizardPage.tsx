@@ -1,3 +1,5 @@
+import { validationCopy } from '@/features/ticket-wizard/validation-copy';
+import { usePublicLanguage } from '@/app/public-language';
 import { useEffect, useRef, useState } from 'react';
 import { FormProvider } from 'react-hook-form';
 import {
@@ -19,45 +21,48 @@ import { CategoryStep } from '@/features/ticket-wizard/components/CategoryStep';
 import { ProblemStep } from '@/features/ticket-wizard/components/ProblemStep';
 import { ReviewStep } from '@/features/ticket-wizard/components/ReviewStep';
 
-const steps = [
-  {
-    label: 'พื้นที่',
-    title: 'คุณทำงานอยู่ที่ไหน?',
-    description: 'เลือกพื้นที่ปฏิบัติงานของคุณ',
-  },
-  {
-    label: 'หน่วยงาน',
-    title: 'คุณอยู่หน่วยงานไหน?',
-    description: 'เลือกหน่วยงานที่คุณสังกัด',
-  },
-  {
-    label: 'แผนก',
-    title: 'เลือกแผนกของคุณ',
-    description: 'เพื่อให้ทีม IT เข้าช่วยเหลือได้ตรงจุด',
-  },
-  {
-    label: 'ผู้ติดต่อ',
-    title: 'ให้เจ้าหน้าที่ติดต่อใคร?',
-    description: 'กรอกข้อมูลที่ติดต่อได้สะดวก ไม่จำเป็นต้องมีอีเมล',
-  },
-  {
-    label: 'หัวข้อปัญหา',
-    title: 'เลือกหัวข้อปัญหาที่พบ',
-    description: 'เลือกหัวข้อและหัวข้อย่อยต่อไปจนถึงรายการที่ตรงกับปัญหาของคุณ',
-  },
-  {
-    label: 'รายละเอียด',
-    title: 'แจ้งรายละเอียดปัญหาให้เราทราบ',
-    description: 'ตรวจสอบหัวข้อที่เลือก แล้วอธิบายอาการที่พบได้เลยครับ',
-  },
-  {
-    label: 'ตรวจสอบ',
-    title: 'ตรวจสอบก่อนส่งเรื่อง',
-    description: 'ตรวจข้อมูลให้เรียบร้อย แล้วส่งให้ทีม IT ดูแลต่อ',
-  },
-];
+
 
 export default function TicketWizardPage() {
+  const { t, language } = usePublicLanguage();
+  const displayValidation = (message?: string) => language === 'en' && message ? validationCopy[message] ?? message : message;
+  const steps = [
+    {
+      label: t('พื้นที่', "Site"),
+      title: t('คุณทำงานอยู่ที่ไหน?', "Where do you work?"),
+      description: t('เลือกพื้นที่ปฏิบัติงานของคุณ', "Select your work site."),
+    },
+    {
+      label: t('หน่วยงาน', "Business unit"),
+      title: t('คุณอยู่หน่วยงานไหน?', "Which business unit are you in?"),
+      description: t('เลือกหน่วยงานที่คุณสังกัด', "Select your business unit."),
+    },
+    {
+      label: t('แผนก', "Department"),
+      title: t('เลือกแผนกของคุณ', "Select your department"),
+      description: t('เพื่อให้ทีม IT เข้าช่วยเหลือได้ตรงจุด', "This helps IT reach the right team."),
+    },
+    {
+      label: t('ผู้ติดต่อ', "Contact"),
+      title: t('ให้เจ้าหน้าที่ติดต่อใคร?', "Who should IT contact?"),
+      description: t('กรอกข้อมูลที่ติดต่อได้สะดวก ไม่จำเป็นต้องมีอีเมล', "Provide your preferred contact details. Email is optional."),
+    },
+    {
+      label: t('หัวข้อปัญหา', "Issue category"),
+      title: t('เลือกหัวข้อปัญหาที่พบ', "Select the issue category"),
+      description: t('เลือกหัวข้อและหัวข้อย่อยต่อไปจนถึงรายการที่ตรงกับปัญหาของคุณ', "Follow the categories and subcategories until you find your issue."),
+    },
+    {
+      label: t('รายละเอียด', "Details"),
+      title: t('แจ้งรายละเอียดปัญหาให้เราทราบ', "Tell us what happened"),
+      description: t('ตรวจสอบหัวข้อที่เลือก แล้วอธิบายอาการที่พบได้เลยครับ', "Check your selected category and describe the problem."),
+    },
+    {
+      label: t('ตรวจสอบ', "Review"),
+      title: t('ตรวจสอบก่อนส่งเรื่อง', "Review your ticket"),
+      description: t('ตรวจข้อมูลให้เรียบร้อย แล้วส่งให้ทีม IT ดูแลต่อ', "Check your details before sending the ticket to IT."),
+    },
+  ];
   const wizard = useTicketWizard();
   const { form, draft, step, busy, uncertain, names } = wizard;
   const heading = useRef<HTMLHeadingElement>(null);
@@ -140,20 +145,20 @@ export default function TicketWizardPage() {
           </div>
           <p>
             {wizard.submissionPhase === 'issued'
-              ? 'รับเรื่องแล้ว กำลังออกตั๋วของคุณ'
-              : 'กำลังส่งเรื่องให้ทีม IT…'}
+              ? t('รับเรื่องแล้ว กำลังออกตั๋วของคุณ', "Ticket received. Preparing your reference number…")
+              : t('กำลังส่งเรื่องให้ทีม IT…', "Sending your ticket to IT…")}
           </p>
         </div>
       )}
       <aside className="wizard-sidebar">
         <Link to="/" className="wizard-home">
-          <ArrowLeft size={17} /> กลับหน้าหลัก
+          <ArrowLeft size={17} /> {t("กลับหน้าหลัก", "Back to home")}
         </Link>
         <span className="eyebrow">IT HELPDESK</span>
         <h2>
-          แจ้งปัญหา
+          {t("แจ้งปัญหา", "Report an issue")}
           <br />
-          <span>ทีละขั้น ง่าย ๆ</span>
+          <span>{t("ทีละขั้น ง่าย ๆ", "Step by step")}</span>
         </h2>
         <ol>
           {steps.map((item, index) => (
@@ -177,7 +182,7 @@ export default function TicketWizardPage() {
                   uncertain
                 }
                 onClick={() => wizard.goTo(index)}
-                aria-label={`กลับไปขั้นตอนที่ ${index + 1}: ${item.label}`}
+                aria-label={t(`กลับไปขั้นตอนที่ ${index + 1}: ${item.label}`, `Go back to step ${index + 1}: ${item.label}`)}
               >
                 <span>
                   {index !== step && index <= wizard.furthestStep ? (
@@ -192,21 +197,20 @@ export default function TicketWizardPage() {
           ))}
         </ol>
         <p>
-          <LockKeyhole size={15} /> ข้อมูลของคุณใช้เพื่อการติดต่อช่วยเหลือโดยทีม
-          IT
+          <LockKeyhole size={15} /> {t("ข้อมูลของคุณใช้เพื่อการติดต่อช่วยเหลือโดยทีม IT", "IT uses your information to contact you and provide support.")}
         </p>
       </aside>
       <section className="wizard-card">
         <div className="wizard-topline">
-          <span>แจ้งปัญหาใหม่</span>
+          <span>{t("แจ้งปัญหาใหม่", "Report a new issue")}</span>
           <span aria-live="polite">
-            ขั้นตอน {step + 1} จาก {steps.length}
+            {t("ขั้นตอน", "Step")} {step + 1} {t("จาก", "of")} {steps.length}
           </span>
         </div>
         <div
           className="step-progress"
           role="progressbar"
-          aria-label="ความคืบหน้าการแจ้งปัญหา"
+          aria-label={t("ความคืบหน้าการแจ้งปัญหา", "Ticket submission progress")}
           aria-valuenow={wizard.furthestStep + 1}
           aria-valuemin={1}
           aria-valuemax={steps.length}
@@ -235,17 +239,17 @@ export default function TicketWizardPage() {
                   <h1 ref={heading} tabIndex={-1}>
                     {steps[step].title}
                   </h1>
-                  {step < 6 && <span className="wizard-shortcut-hint" aria-label="กดปุ่ม Space Bar ไปด้านหน้า"><span>กดปุ่ม</span><kbd>Space Bar</kbd><span>ไปด้านหน้า</span></span>}
+                  {step < 6 && <span className="wizard-shortcut-hint" aria-label={t("กดปุ่ม Space Bar ไปด้านหน้า", "Press the space bar to continue")}><span>{t("กดปุ่ม", "Press")}</span><kbd>Space Bar</kbd><span>{t("ไปด้านหน้า", "to continue")}</span></span>}
                   {step === 6 && (
                     <Button type="submit" disabled={busy}>
                       {busy ? (
                         <>
                           <LoaderCircle className="spin" size={19} />{' '}
-                          กำลังส่งเรื่อง…
+                          {t("กำลังส่งเรื่อง…", "Submitting…")}
                         </>
                       ) : (
                         <>
-                          ส่งเรื่องแจ้งปัญหา <ArrowRight size={18} />
+                          {t("ส่งเรื่องแจ้งปัญหา", "Submit ticket")} <ArrowRight size={18} />
                         </>
                       )}
                     </Button>
@@ -275,7 +279,7 @@ export default function TicketWizardPage() {
                 )}
                 {choice && form.formState.errors[choice.field] && (
                   <p role="alert" className="field-error">
-                    {form.formState.errors[choice.field]?.message}
+                    {displayValidation(form.formState.errors[choice.field]?.message)}
                   </p>
                 )}
                 {step === 4 && (
@@ -293,7 +297,7 @@ export default function TicketWizardPage() {
                 )}
                 {step === 4 && form.formState.errors.categoryId && (
                   <p role="alert" className="field-error">
-                    {form.formState.errors.categoryId.message}
+                    {displayValidation(form.formState.errors.categoryId.message)}
                   </p>
                 )}
                 {step === 3 && <ContactStep />}
@@ -335,7 +339,7 @@ export default function TicketWizardPage() {
                 disabled={step === 0 || busy || uncertain}
                 onClick={() => wizard.goTo(step - 1)}
               >
-                <ArrowLeft size={18} /> ย้อนกลับ
+                <ArrowLeft size={18} /> {t("ย้อนกลับ", "Back")}
               </Button>
               <div className="wizard-action-next">
                 {step === 4 && (
@@ -368,11 +372,11 @@ export default function TicketWizardPage() {
                   {busy ? (
                     <>
                       <LoaderCircle className="spin" size={19} />{' '}
-                      กำลังส่งเรื่อง…
+                      {t("กำลังส่งเรื่อง…", "Submitting…")}
                     </>
                   ) : (
                     <>
-                      ถัดไป <ArrowRight size={18} />
+                      {t("ถัดไป", "Next")} <ArrowRight size={18} />
                     </>
                   )}
                 </Button>

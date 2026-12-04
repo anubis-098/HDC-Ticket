@@ -1,0 +1,29 @@
+services:
+  api:
+    environment:
+      APP_ORIGINS: ${HDC_TICKET_HTTPS_ORIGIN:-https://10.84.185.1:8084}
+      PUBLIC_APP_URL: ${HDC_TICKET_HTTPS_ORIGIN:-https://10.84.185.1:8084}
+      SESSION_COOKIE_SECURE: "true"
+      IT_JWT_SECRET: ${IT_JWT_SECRET:?Set a strong IT_JWT_SECRET for HTTPS deployment}
+  nginx:
+    ports: !override
+      - "${HDC_TICKET_HTTPS_BIND:-10.84.185.1}:${HDC_TICKET_HTTPS_PORT:-8084}:8443"
+    volumes:
+      - type: bind
+        source: ./infra/nginx/tls.conf
+        target: /etc/nginx/helpdesk-tls/tls.conf
+        read_only: true
+        bind:
+          create_host_path: false
+      - type: bind
+        source: ${HDC_TLS_DIRECTORY:-D:/HDC-Certificates}/hdc-server.crt
+        target: /etc/nginx/certs/hdc-server.crt
+        read_only: true
+        bind:
+          create_host_path: false
+      - type: bind
+        source: ${HDC_TLS_DIRECTORY:-D:/HDC-Certificates}/hdc-server.key
+        target: /etc/nginx/certs/hdc-server.key
+        read_only: true
+        bind:
+          create_host_path: false

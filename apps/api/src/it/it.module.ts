@@ -10,11 +10,15 @@ import { ItAccountsController } from './it-accounts.controller';
 import { ItUploadGuard } from './it-upload.guard';
 import { ItCategoriesController } from './it-categories.controller';
 import { ItCategoriesService } from './it-categories.service';
-import { ItLiveService } from './it-live.service';
+import { ItLiveModule } from './it-live.module';
 import { TrackingController } from './tracking.controller';
 import { SubmissionLimiter } from '../public-tickets/submission-limiter';
+import { M365MailService } from '../mail/m365-mail.service';
+import { ItTicketMailService } from '../mail/it-ticket-mail.service';
+import { ItSettingsController } from './it-settings.controller';
 
 @Module({
+  imports: [ItLiveModule],
   controllers: [
     ApprovalsController,
     TrackingController,
@@ -22,16 +26,18 @@ import { SubmissionLimiter } from '../public-tickets/submission-limiter';
     ItTicketsController,
     ItAccountsController,
     ItCategoriesController,
+    ItSettingsController,
   ],
   providers: [
     ChatNotificationsService,
     SubmissionLimiter,
+    M365MailService,
+    ItTicketMailService,
     ItAuthService,
     ItTicketsService,
     ItAccountsService,
     ItCategoriesService,
     ItUploadGuard,
-    ItLiveService,
   ],
 })
 export class ItModule {}

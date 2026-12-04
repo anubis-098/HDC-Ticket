@@ -35,7 +35,7 @@ export default function ItTeamChat({ ticketId }: { ticketId?: string }) {
   const messages = useQuery({
     queryKey: key,
     queryFn: () => chatMessages(ticketId),
-    refetchInterval: 15000,
+    refetchInterval: live ? 15_000 : 2_000,
   });
   const [draft, setDraft] = useState('');
   const [attachment, setAttachment] = useState<{
@@ -67,13 +67,16 @@ export default function ItTeamChat({ ticketId }: { ticketId?: string }) {
   useEffect(() => {
     if (!ownId || typeof EventSource === 'undefined') return;
     const stream = new EventSource(chatEventsUrl(ticketId));
-    stream.addEventListener('ready', () => setLive(true));
-    stream.addEventListener('chat', (event) => {
-      void event;
+    const refresh = () => {
       void client.invalidateQueries({
         queryKey: ['it', 'chat', ticketId ?? 'team'],
       });
+    };
+    stream.addEventListener('ready', () => {
+      setLive(true);
+      refresh();
     });
+    stream.addEventListener('chat', refresh);
     stream.addEventListener(
       'presence',
       () => void client.invalidateQueries({ queryKey: ['it', 'directory'] }),

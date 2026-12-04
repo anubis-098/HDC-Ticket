@@ -1,6 +1,7 @@
-import { HttpException, HttpStatus, Injectable, UnauthorizedException } from '@nestjs/common';
+import { HttpException, HttpStatus, Injectable, Logger, UnauthorizedException } from '@nestjs/common';
 import { createHash, createHmac, randomBytes, timingSafeEqual } from 'node:crypto';
 import argon2 from 'argon2';
+import { centralAccountFields, centralAccounts, centrallyManaged, type CentralAccount } from './data-center-accounts';
 import type { IncomingMessage } from 'node:http';
 import { PrismaService } from '../prisma/prisma.service';
 
@@ -11,6 +12,9 @@ export const safeUser = { id: true, username: true, fullName: true, role: true, 
 
 @Injectable()
 export class ItAuthService {
+  private readonly logger = new Logger(ItAuthService.name);
+  private accountTimer?: ReturnType<typeof setInterval>;
+  private syncing?: Promise<void>;
   private attempts = new Map<string, { count: number; until: number }>();
   constructor(private readonly prisma: PrismaService) {}
 
@@ -22,9 +26,9 @@ export class ItAuthService {
     return process.env.IT_JWT_SECRET || 'cjl-ticket-local-development-jwt-secret-change-me';
   }
 
-  private signJwt(userId: string, sessionId: string, expiresAt: Date) {
+  private signJwt(userId: string, sessionId: string, expiresAt: Date, revision?: number) {
     const header = Buffer.from(JSON.stringify({ alg: jwtAlgorithm, typ: 'JWT' })).toString('base64url');
-    const payload = Buffer.from(JSON.stringify({ sub: userId, sid: sessionId, iat: Math.floor(Date.now() / 1000), exp: Math.floor(expiresAt.getTime() / 1000) })).toString('base64url');
+    const payload = Buffer.from(JSON.stringify({ sub: userId, sid: sessionId, revision, iat: Math.floor(Date.now() / 1000), exp: Math.floor(expiresAt.getTime() / 1000) })).toString('base64url');
     const input = `${header}.${payload}`;
     const signature = createHmac('sha256', this.secret()).update(input).digest('base64url');
     return `${input}.${signature}`;
@@ -36,7 +40,7 @@ export class ItAuthService {
     const [header, payload, signature] = parts;
     try {
       const parsedHeader = JSON.parse(Buffer.from(header, 'base64url').toString('utf8')) as { alg?: string; typ?: string };
-      const parsedPayload = JSON.parse(Buffer.from(payload, 'base64url').toString('utf8')) as { sub?: unknown; sid?: unknown; exp?: unknown };
+      const parsedPayload = JSON.parse(Buffer.from(payload, 'base64url').toString('utf8')) as { sub?: unknown; sid?: unknown; exp?: unknown; revision?: unknown };
       if (parsedHeader.alg !== jwtAlgorithm || parsedHeader.typ !== 'JWT' || typeof parsedPayload.sub !== 'string' || typeof parsedPayload.sid !== 'string' || typeof parsedPayload.exp !== 'number' || parsedPayload.exp <= Math.floor(Date.now() / 1000)) return null;
       const expected = Buffer.from(createHmac('sha256', this.secret()).update(`${header}.${payload}`).digest('base64url'));
       const actual = Buffer.from(signature);
@@ -61,12 +65,15 @@ export class ItAuthService {
     const password = input.password;
     if (!/^[a-z0-9._-]{3,50}$/.test(username) || typeof password !== 'string' || password.length < 1 || password.length > 256)
       throw new UnauthorizedException('ชื่อผู้ใช้หรือรหัสผ่านไม่ถูกต้อง');
-    const user = await this.prisma.itUser.findUnique({ where: { username } });
-    if (!user || !user.isActive || !(await argon2.verify(user.passwordHash, password)))
+    const central = centrallyManaged() ? await centralAccounts<CentralAccount>('/login', { username, password }) : null;
+    const user = central
+      ? await this.syncCentralAccount(central)
+      : await this.prisma.itUser.findUnique({ where: { username } });
+    if (!user || !user.isActive || (!central && !(await argon2.verify(user.passwordHash, password))))
       throw new UnauthorizedException('ชื่อผู้ใช้หรือรหัสผ่านไม่ถูกต้อง');
     const expiresAt = new Date(Date.now() + sessionMs);
     const session = await this.prisma.itSession.create({ data: { userId: user.id, tokenHash: this.hash(randomBytes(32).toString('base64url')), expiresAt } });
-    const token = this.signJwt(user.id, session.id, expiresAt);
+    const token = this.signJwt(user.id, session.id, expiresAt, central?.revision);
     await this.prisma.itSession.update({ where: { id: session.id }, data: { tokenHash: this.hash(token) } });
     this.attempts.delete(client);
     await this.prisma.itUser.update({ where: { id: user.id }, data: { lastSeenAt: new Date(), presence: 'ONLINE' } });
@@ -80,9 +87,101 @@ export class ItAuthService {
     const claims = rawToken ? this.verifyJwt(rawToken) : null;
     if (!rawToken || !claims) throw new UnauthorizedException('กรุณาเข้าสู่ระบบ');
     const session = await this.prisma.itSession.findUnique({ where: { tokenHash: this.hash(rawToken) }, include: { user: { select: { ...safeUser, isActive: true } } } });
-    if (!session || session.id !== claims.sid || session.userId !== claims.sub || session.revokedAt || session.expiresAt <= new Date() || !session.user.isActive)
+    if (!session || session.id !== claims.sid || session.userId !== claims.sub || session.revokedAt || session.expiresAt <= new Date())
       throw new UnauthorizedException('กรุณาเข้าสู่ระบบ');
+    if (centrallyManaged()) {
+      if (!Number.isInteger(claims.revision)) throw new UnauthorizedException('กรุณาเข้าสู่ระบบใหม่');
+      const central = await centralAccounts<CentralAccount>('/' + session.userId);
+      if (!central.isActive || central.revision !== claims.revision) throw new UnauthorizedException('กรุณาเข้าสู่ระบบใหม่');
+      return { user: { ...session.user, ...centralAccountFields(central) }, sessionId: session.id };
+    }
+    if (!session.user.isActive || claims.revision !== undefined) throw new UnauthorizedException('กรุณาเข้าสู่ระบบใหม่');
     return { user: session.user, sessionId: session.id };
+  }
+
+  onModuleInit() {
+    if (!centrallyManaged()) return;
+    const refresh = () => {
+      if (this.syncing) return;
+      this.syncing = this.syncCentralAccounts()
+        .catch(() => this.logger.warn('Unable to refresh the Data Center account directory'))
+        .finally(() => { this.syncing = undefined; });
+    };
+    refresh();
+    this.accountTimer = setInterval(refresh, 15_000);
+    this.accountTimer.unref();
+  }
+
+  async onModuleDestroy() {
+    clearInterval(this.accountTimer);
+    await this.syncing;
+  }
+
+  private async syncCentralAccounts() {
+    await this.prisma.$transaction(async (tx) => {
+      await tx.$executeRaw`SELECT pg_advisory_xact_lock(338801)`;
+      const accounts = await centralAccounts<CentralAccount[]>();
+      const existing = await tx.itUser.findMany({
+        select: { ...safeUser, isActive: true },
+      });
+      const byId = new Map(existing.map(row => [row.id, row]));
+      const centralIds = new Set(accounts.map(row => row.id));
+      const names = new Map(accounts.map(row => [row.username, row.id]));
+      const employees = new Map(accounts.filter(row => row.employeeId).map(row => [row.employeeId, row.id]));
+      for (const row of existing) {
+        const rename = names.has(row.username) && names.get(row.username) !== row.id;
+        const releaseEmployee = employees.has(row.employeeId) && employees.get(row.employeeId) !== row.id;
+        const deactivate = row.isActive && !centralIds.has(row.id);
+        if (rename || releaseEmployee || deactivate) {
+          await tx.itUser.update({ where: { id: row.id }, data: {
+            ...(rename && { username: 'central~' + row.id }),
+            ...(releaseEmployee && { employeeId: null }),
+            ...(deactivate && { isActive: false }),
+          } });
+        }
+      }
+      for (const central of accounts) {
+        const { id } = central;
+        const account = centralAccountFields(central);
+        const local = byId.get(id);
+        if (local && Object.entries(account).every(([key, value]) => local[key as keyof typeof local] === value)) continue;
+        await tx.itUser.upsert({
+          where: { id },
+          create: { id, ...account, passwordHash: 'managed-by-data-center', presence: 'OFFLINE' },
+          update: account,
+        });
+      }
+    }, { timeout: 12_000 });
+  }
+
+  private async syncCentralAccount(central: CentralAccount) {
+    return this.prisma.$transaction(async (tx) => {
+      await tx.$executeRaw`SELECT pg_advisory_xact_lock(338801)`;
+      const current = await centralAccounts<CentralAccount>('/' + central.id);
+      if (!current.isActive || current.revision !== central.revision) throw new UnauthorizedException('กรุณาเข้าสู่ระบบใหม่');
+      const { id } = current;
+      const account = centralAccountFields(current);
+      const conflicts = await tx.itUser.findMany({
+        where: { id: { not: id }, OR: [
+          { username: account.username },
+          ...(account.employeeId ? [{ employeeId: account.employeeId }] : []),
+        ] },
+        select: { id: true, username: true },
+      });
+      for (const conflict of conflicts) {
+        await tx.itUser.update({ where: { id: conflict.id }, data: {
+          ...(conflict.username === account.username && { username: 'central~' + conflict.id }),
+        } });
+      }
+      if (account.employeeId) {
+        await tx.itUser.updateMany({ where: { id: { not: id }, employeeId: account.employeeId }, data: { employeeId: null } });
+      }
+      return tx.itUser.upsert({
+        where: { id },
+        create: { id, ...account, passwordHash: 'managed-by-data-center', presence: 'OFFLINE' },
+        update: account,
+      });
+    }, { timeout: 12_000 });
   }
 
   async logout(request: IncomingMessage) {

@@ -1,3 +1,4 @@
+import { usePublicLanguage } from '@/app/public-language';
 import { Avatar } from '@/features/it/AccountProfile';
 import { trackingAvatar } from './api';
 import { useEffect, useMemo, useRef, useState } from 'react';
@@ -11,6 +12,7 @@ import { Button } from '@/components/ui/button';
 import { ImagePreview } from '@/components/ReportContent';
 import { createRequestId } from '@/lib/request-id';
 import { ChatHeader, ChatMessage } from '@/features/chat/ChatView';
+import { NotificationToast, useNotificationToast } from '@/features/chat/NotificationToast';
 import { playChatSound } from '@/features/chat/sound';
 import { IncomingMessageTracker } from '@/features/chat/incoming-messages';
 import { EmojiPicker } from '@/features/chat/EmojiPicker';
@@ -23,9 +25,12 @@ export function TrackingChat({
   departmentId: string;
   ticketId: string;
 }) {
+  const { t } = usePublicLanguage();
   const client = useQueryClient();
+  const { toast, showToast } = useNotificationToast();
   const key = ['tracking-chat', departmentId, ticketId];
   const path = `${departmentId}/tickets/${ticketId}/messages`;
+  const [live, setLive] = useState(false);
   const [clientId] = useState(createRequestId);
   const presence = useQuery({
     queryKey: ['tracking-presence', departmentId, ticketId, clientId],
@@ -51,9 +56,25 @@ export function TrackingChat({
         path + (pageParam ? `?before=${encodeURIComponent(pageParam)}` : ''),
       ),
     getNextPageParam: (page) => page.next,
-    refetchInterval: 5000,
+    refetchInterval: live ? 15_000 : 2_000,
     refetchIntervalInBackground: true,
   });
+  useEffect(() => {
+    if (typeof EventSource === 'undefined') return;
+    const stream = new EventSource(`/api/v1/tracking/${departmentId}/tickets/${ticketId}/events`);
+    const refresh = () =>
+      void client.invalidateQueries({ queryKey: ['tracking-chat', departmentId, ticketId] });
+    stream.addEventListener('ready', () => {
+      setLive(true);
+      refresh();
+    });
+    stream.addEventListener('chat', refresh);
+    stream.onerror = () => setLive(false);
+    return () => {
+      stream.close();
+      setLive(false);
+    };
+  }, [client, departmentId, ticketId]);
   const messages = useMemo(
     () =>
       [
@@ -80,9 +101,11 @@ export function TrackingChat({
         ticketId,
         tracker: new IncomingMessageTracker(),
       };
-    if (notifications.current.tracker.update(messages.filter((m) => m.isStaff)))
+    if (notifications.current.tracker.update(messages.filter((m) => m.isStaff))) {
       playChatSound();
-  }, [chat.data, messages, ticketId]);
+      showToast(t('เจ้าหน้าที่ IT ตอบข้อความแล้ว', "IT replied to your message."));
+    }
+  }, [chat.data, messages, ticketId, showToast, t]);
   const [ownIds, setOwnIds] = useState<Set<string>>(() => {
     try {
       return new Set(
@@ -155,7 +178,7 @@ export function TrackingChat({
       setError(
         cause instanceof Error
           ? cause.message
-          : 'ส่งไม่สำเร็จ ลองส่งอีกครั้งได้โดยไม่สร้างข้อความซ้ำ',
+          : t('ส่งไม่สำเร็จ ลองส่งอีกครั้งได้โดยไม่สร้างข้อความซ้ำ', "Could not send. You can retry without creating a duplicate message."),
       );
     } finally {
       sending.current = false;
@@ -170,25 +193,26 @@ export function TrackingChat({
     try {
       setAttachment(await uploadTrackingChatAttachment(departmentId, ticketId, file));
     } catch (cause) {
-      setError(cause instanceof Error ? cause.message : 'แนบไฟล์ไม่สำเร็จ');
+      setError(cause instanceof Error ? cause.message : t('แนบไฟล์ไม่สำเร็จ', "Could not attach the file."));
     } finally {
       setBusy(false);
     }
   }
 
   return (
-    <section className="helpdesk-chat tracking-chat" aria-label="แชทกับ IT">
+    <section className="helpdesk-chat tracking-chat" aria-label={t("แชทกับ IT", "Chat with IT")}>
+      <NotificationToast toast={toast} />
       <ChatHeader
-        title="แชทประจำงาน"
+        title={t("แชทประจำงาน", "Ticket chat")}
         online={!presence.isError && (presence.data?.staffOnline ?? 0) > 0}
         status={
           presence.isPending
-            ? 'กำลังตรวจสอบสถานะ…'
+            ? t('กำลังตรวจสอบสถานะ…', "Checking availability…")
             : presence.isError
-              ? 'ตรวจสอบสถานะออนไลน์ไม่ได้'
+              ? t('ตรวจสอบสถานะออนไลน์ไม่ได้', "Could not check availability")
               : presence.data?.staffOnline
-                ? `ทีม IT ออนไลน์ ${presence.data.staffOnline} คน`
-                : 'ทีม IT ออฟไลน์ · ฝากข้อความไว้ได้'
+                ? t(`ทีม IT ออนไลน์ ${presence.data.staffOnline} คน`, `IT staff online: ${presence.data.staffOnline}`)
+                : t('ทีม IT ออฟไลน์ · ฝากข้อความไว้ได้', "IT is offline. You can leave a message.")
         }
       />
       <div
@@ -216,22 +240,22 @@ export function TrackingChat({
               });
             }}
           >
-            {chat.isFetchingNextPage ? 'กำลังโหลด…' : 'ดูข้อความก่อนหน้า'}
+            {chat.isFetchingNextPage ? t('กำลังโหลด…', "Loading…") : t('ดูข้อความก่อนหน้า', "Load earlier messages")}
           </button>
         )}
         {chat.isPending && (
-          <p className="helpdesk-chat-empty">กำลังโหลดข้อความ…</p>
+          <p className="helpdesk-chat-empty">{t("กำลังโหลดข้อความ…", "Loading messages…")}</p>
         )}
         {chat.isError && (
           <p role="alert">
-            โหลดแชทไม่สำเร็จ{' '}
+            {t("โหลดแชทไม่สำเร็จ", "Could not load chat.")}{' '}
             <button type="button" onClick={() => void chat.refetch()}>
-              ลองอีกครั้ง
+              {t("ลองอีกครั้ง", "Try again")}
             </button>
           </p>
         )}
         {!chat.isPending && !chat.isError && !messages.length && (
-          <p className="helpdesk-chat-empty">เริ่มบทสนทนาได้ที่นี่</p>
+          <p className="helpdesk-chat-empty">{t("เริ่มบทสนทนาได้ที่นี่", "Start a conversation here")}</p>
         )}
         {messages.map((m) => (
           <ChatMessage
@@ -251,7 +275,7 @@ export function TrackingChat({
                 />
               ) : undefined
             }
-            role={m.isStaff ? 'IT' : 'ผู้ใช้แผนก'}
+            role={m.isStaff ? 'IT' : t('ผู้ใช้แผนก', "Department user")}
             createdAt={m.createdAt}
             own={ownIds.has(m.id)}
             online={m.presence ? m.presence === 'ONLINE' : undefined}
@@ -260,7 +284,7 @@ export function TrackingChat({
               (m.image.mime.startsWith('image/') ? (
                 <ImagePreview
                   src={trackingFile(departmentId, ticketId, m.image.id, m.isStaff ? 'chat' : 'report')}
-                  alt={m.image.fileName ?? 'รูปจาก IT'}
+                  alt={m.image.fileName ?? t('รูปจาก IT', "Image from IT")}
                 />
               ) : (
                 <a
@@ -273,7 +297,7 @@ export function TrackingChat({
                   download
                 >
                   <Paperclip size={15} />
-                  {m.image.fileName ?? 'ไฟล์แนบ'}
+                  {m.image.fileName ?? t('ไฟล์แนบ', "Attachment")}
                 </a>
               ))}
             {m.message && <p>{m.message}</p>}
@@ -288,7 +312,7 @@ export function TrackingChat({
         }}
       >
         <label className="helpdesk-chat-sender" htmlFor="tracking-name">
-          ชื่อผู้ส่ง
+          {t("ชื่อผู้ส่ง", "Sender name")}
           <input
             id="tracking-name"
             value={name}
@@ -296,26 +320,26 @@ export function TrackingChat({
             maxLength={120}
             required
             disabled={busy}
-            placeholder="ชื่อที่ให้ IT ติดต่อกลับ"
+            placeholder={t("ชื่อที่ให้ IT ติดต่อกลับ", "Name IT can contact")}
             autoComplete="name"
           />
         </label>
         <div className="chat-input-group">
           {attachment && (
             <div className="chat-attachment">
-              {attachment.mime.startsWith('image/') ? <img src={trackingFile(departmentId, ticketId, attachment.id)} alt="รูปที่จะส่ง" /> : <FileText size={20} />}
+              {attachment.mime.startsWith('image/') ? <img src={trackingFile(departmentId, ticketId, attachment.id)} alt={t("รูปที่จะส่ง", "Image to send")} /> : <FileText size={20} />}
               <span>{attachment.fileName}</span>
-              <button type="button" aria-label="นำไฟล์แนบออก" onClick={() => setAttachment(null)}><X size={16} /></button>
+              <button type="button" aria-label={t("นำไฟล์แนบออก", "Remove attachment")} onClick={() => setAttachment(null)}><X size={16} /></button>
             </div>
           )}
           <textarea
-            aria-label="ข้อความถึง IT"
+            aria-label={t("ข้อความถึง IT", "Message to IT")}
             value={draft}
             onChange={(event) => setDraft(event.target.value)}
             rows={3}
             maxLength={1000}
             disabled={busy}
-            placeholder="พิมพ์ข้อความถึงทีม IT…"
+            placeholder={t("พิมพ์ข้อความถึงทีม IT…", "Type a message to IT…")}
             onKeyDown={(event) => {
               if (
                 event.key === 'Enter' &&
@@ -328,19 +352,19 @@ export function TrackingChat({
             }}
           />
           <div className="chat-compose-actions">
-            <label className="chat-upload" title="แนบรูปหรือไฟล์ไม่เกิน 20 MB">
+            <label className="chat-upload" title={t("แนบรูปหรือไฟล์ไม่เกิน 20 MB", "Attach an image or file up to 20 MB")}>
               <Paperclip size={18} />
-              <input aria-label="แนบรูปหรือไฟล์ไม่เกิน 20 MB" type="file" disabled={busy} onChange={(event) => { void attach(event.target.files?.[0]); event.target.value = ''; }} />
+              <input aria-label={t("แนบรูปหรือไฟล์ไม่เกิน 20 MB", "Attach an image or file up to 20 MB")} type="file" disabled={busy} onChange={(event) => { void attach(event.target.files?.[0]); event.target.value = ''; }} />
             </label>
             <EmojiPicker disabled={busy} onPick={(emoji) => setDraft((value) => `${value}${emoji}`)} />
-            <small>{draft.length} / 1,000 · ไฟล์ ≤ 20 MB</small>
+            <small>{draft.length} {t("/ 1,000 · ไฟล์ ≤ 20 MB", "/ 1,000 · Files ≤ 20 MB")}</small>
             <Button
               type="submit"
               disabled={busy || !name.trim() || (!draft.trim() && !attachment)}
-              aria-label="ส่งข้อความ"
+              aria-label={t("ส่งข้อความ", "Send message")}
             >
               <Send size={16} />
-              {busy ? 'กำลังส่ง…' : 'ส่งข้อความ'}
+              {busy ? t('กำลังส่ง…', "Sending…") : t('ส่งข้อความ', "Send message")}
             </Button>
           </div>
         </div>

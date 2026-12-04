@@ -45,19 +45,29 @@ export const login = (username: string, password: string) =>
     method: 'POST',
     body: JSON.stringify({ username, password }),
   });
-export const me = () => request<{ user: ItUser }>('/auth/me');
+export const me = () => request<{ user: ItUser; centrallyManaged?: boolean }>('/auth/me');
 export const logout = () =>
   request<{ ok: boolean }>('/auth/logout', { method: 'POST', body: '{}' });
 export const dashboard = () =>
   request<{ counts: Record<ItStatus, number>; recent: ItTicket[] }>(
     '/dashboard',
   );
+export const taskState = () => request<{
+  site: string;
+  counts: Record<ItStatus, number>;
+  assignedTotal: number;
+  ranking: { id: string; fullName: string; successCount: number; rank: number }[];
+}[]>('/state');
 export const dashboardTrend = (period: TrendPeriod) =>
   request<{ period: TrendPeriod; points: TrendPoint[] }>(
     `/dashboard/trend?period=${period}`,
   );
+export const ticketHeatmap = (month: string) =>
+  request<{ month: string; days: { date: string; count: number }[] }>(
+    `/dashboard/ticket-heatmap?month=${encodeURIComponent(month)}`,
+  );
 export const dashboardBreakdown = () =>
-  request<{ total: number; departments: { name: string; count: number; percent: number; unit: string }[]; categories: { name: string; count: number }[] }>(
+  request<{ total: number; departments: { name: string; count: number }[]; categories: { name: string; count: number }[] }>(
     '/dashboard/breakdown',
   );
 export const chatMessages = (ticketId?: string) =>
@@ -104,10 +114,10 @@ export const uploadImage = async (file: File) => {
 };
 export const imageUrl = (id: string) => `/api/v1/it/images/${id}`;
 export const staff = () => request<ItStaff[]>('/staff');
-export type TicketFilters = { sort?: string; departmentId?: string; assigneeId?: string; priority?: string };
+export type TicketFilters = { sort?: string; departmentId?: string; assigneeId?: string };
 export const tickets = (status: string, search: string, page: number, filters: TicketFilters = {}) =>
   request<{ items: ItTicket[]; total: number; page: number; pageSize: number }>(
-    `/tickets?${new URLSearchParams({ status, search, page: String(page), sort: filters.sort ?? 'newest', departmentId: filters.departmentId ?? '', assigneeId: filters.assigneeId ?? '', priority: filters.priority ?? '' })}`,
+    `/tickets?${new URLSearchParams({ status, search, page: String(page), sort: filters.sort ?? 'newest', departmentId: filters.departmentId ?? '', assigneeId: filters.assigneeId ?? '' })}`,
   );
 export type TicketDepartmentOption = { id: string; name: string; businessUnit: { name: string; site: { name: string } } };
 export const ticketDepartments = () => request<TicketDepartmentOption[]>('/departments');

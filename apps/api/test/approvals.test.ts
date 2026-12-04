@@ -9,7 +9,7 @@ describe('approval permissions', () => {
     const tx = { ticket: { findUnique: vi.fn().mockResolvedValue({ id: 'ticket', approverId, approvalStatus: status, approvalMethod: 'SYSTEM', updatedAt: new Date() }), updateMany: vi.fn().mockResolvedValue({ count: changed }) }, ticketEvent: { create: vi.fn() } };
     const db = { $transaction: (fn: (t: typeof tx) => unknown) => fn(tx) };
     const auth = { requireUser: vi.fn().mockResolvedValue({ user: { id: 'manager', role: 'MANAGER' } }) };
-    return { controller: new ApprovalsController(db as never, auth as never), tx };
+    return { controller: new ApprovalsController(db as never, auth as never, { send: vi.fn() } as never), tx };
   }
   it('blocks Manager from ticket mutations', () => {
     expect(() => operator({ id: 'manager', role: 'MANAGER', departmentId: null })).toThrow();
@@ -22,6 +22,9 @@ describe('approval permissions', () => {
   it('records assigned manager decision and audit event atomically', async () => {
     const { controller, tx } = setup();
     await expect(controller.decide(req as never, 'ticket', { decision: 'APPROVED', reason: 'ตรวจแล้ว' })).resolves.toEqual({ ok: true });
+    expect(tx.ticket.updateMany).toHaveBeenCalledWith(expect.objectContaining({
+      data: { approvalStatus: 'APPROVED', approvedMailNextAt: expect.any(Date) },
+    }));
     expect(tx.ticketEvent.create).toHaveBeenCalledWith({ data: expect.objectContaining({ actorUserId: 'manager', eventType: 'APPROVAL_APPROVED' }) });
   });
   it('rejects repeated and concurrent decisions', async () => {

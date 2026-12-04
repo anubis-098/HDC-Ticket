@@ -1,3 +1,4 @@
+import { useContext } from 'react';
 import {
   ArrowUpRight,
   ArrowRight,
@@ -12,31 +13,33 @@ import {
 } from 'lucide-react';
 import { Link } from 'react-router-dom';
 import { Button } from '@/components/ui/button';
+import { landingCopy, PublicLanguageContext } from '@/app/public-language';
 
 export default function LandingPage() {
+  const copy = landingCopy[useContext(PublicLanguageContext)];
   return (
     <div className="landing-designed">
       <section className="landing-hero">
         <div className="landing-copy">
           <span className="landing-label">
-            <span /> YOUR EVERYDAY IT SUPPORT
+            <span /> {copy.tagline}
           </span>
           <Button asChild size="lg" className="hero-cta">
             <Link to="/report">
-              เริ่มแจ้งปัญหา <ArrowUpRight size={25} aria-hidden="true" />
+              {copy.report} <ArrowUpRight size={25} aria-hidden="true" />
             </Link>
           </Button>
           <Button asChild size="lg" variant="outline" className="hero-track">
             <Link to="/track">
-              ติดตามงาน <ClipboardList size={22} aria-hidden="true" />
+              {copy.track} <ClipboardList size={22} aria-hidden="true" />
             </Link>
           </Button>
           <div className="hero-benefits">
             <span>
-              <Check size={16} /> ไม่ต้องเข้าสู่ระบบ
+              <Check size={16} /> {copy.noLogin}
             </span>
             <span>
-              <ShieldCheck size={16} /> สำหรับพนักงาน CDC / HDC
+              <ShieldCheck size={16} /> {copy.employees}
             </span>
           </div>
         </div>
@@ -59,7 +62,7 @@ export default function LandingPage() {
                   <Check size={24} strokeWidth={3} />
                 </span>
               </div>
-              <strong>พร้อมช่วยคุณแก้ปัญหา</strong>
+              <strong>{copy.ready}</strong>
               <div className="visual-line" />
               <div className="visual-line short" />
             </div>
@@ -68,44 +71,44 @@ export default function LandingPage() {
                 <Headset size={21} />
               </span>
               <div>
-                <b>ทีม IT Support</b>
-                <small>ดูแลทุกเรื่องไอทีของคุณ</small>
+                <b>{copy.team}</b>
+                <small>{copy.teamDescription}</small>
               </div>
               <ArrowRight size={19} />
             </div>
           </div>
           <div className="floating-mini">
             <Headset size={23} />
-            <span>มีปัญหา แจ้งเราได้เลย</span>
+            <span>{copy.ask}</span>
           </div>
         </div>
       </section>
       <section
         className="landing-bottom"
-        aria-label="ขั้นตอนและเรื่องที่แจ้งได้"
+        aria-label={copy.guide}
       >
         <div className="quick-guide">
           <span className="guide-number">01</span>
-          <span>เลือกแผนก</span>
+          <span>{copy.department}</span>
           <ArrowRight size={17} />
           <span className="guide-number">02</span>
-          <span>เล่าปัญหา</span>
+          <span>{copy.issue}</span>
           <ArrowRight size={17} />
           <span className="guide-number">03</span>
-          <span>รับเลขอ้างอิง</span>
+          <span>{copy.reference}</span>
         </div>
         <div className="supported-topics">
           <span>
-            <Monitor size={18} /> คอมพิวเตอร์
+            <Monitor size={18} /> {copy.computer}
           </span>
           <span>
-            <Printer size={18} /> เครื่องพิมพ์
+            <Printer size={18} /> {copy.printer}
           </span>
           <span>
-            <Wifi size={18} /> อินเทอร์เน็ต
+            <Wifi size={18} /> {copy.network}
           </span>
           <span>
-            <AppWindow size={18} /> ระบบงาน
+            <AppWindow size={18} /> {copy.software}
           </span>
         </div>
       </section>

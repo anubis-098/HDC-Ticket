@@ -44,6 +44,12 @@ export class ItLiveService {
       { room, senderId, mentions, kind },
       (client) => client.room === room,
     );
+    if (kind === 'message')
+      this.emit('chat', {}, (client) => client.room === `@tracking:${room}`);
+    this.notify();
+  }
+
+  notify() {
     this.emit('notification', {}, (client) => client.room === '@notifications');
   }
 

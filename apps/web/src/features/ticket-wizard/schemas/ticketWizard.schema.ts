@@ -43,7 +43,6 @@ export const ticketWizardSchema = z.object({
     .trim()
     .min(1, 'กรุณาระบุปัญหาที่พบ')
     .max(5000, 'รายละเอียดไม่เกิน 5,000 ตัวอักษร'),
-  priority: z.enum(['HIGH', 'MEDIUM', 'LOW'], 'กรุณาเลือกลำดับความสำคัญ'),
   location: z.string().trim().max(200, 'สถานที่ไม่เกิน 200 ตัวอักษร'),
   website: z.literal(''),
 });

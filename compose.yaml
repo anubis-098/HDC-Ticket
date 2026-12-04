@@ -28,16 +28,38 @@ services:
       helpdesk:
         aliases:
           - api
+      hdc-master-data:
     build:
       context: .
       dockerfile: apps/api/Dockerfile
     environment:
       DATABASE_URL: ${DATABASE_URL:?Set DATABASE_URL using postgres hostname}
       API_PORT: 3000
-      # Include the host's current LAN address so browser requests from another device pass CORS.
-      APP_ORIGINS: ${APP_ORIGINS:-http://localhost:3000,http://127.0.0.1:3000,http://10.84.188.254:3000,http://10.84.189.4:3000}
+      HDC_DATA_CENTER_URL: ${HDC_DATA_CENTER_URL:-http://hdc-data-center:8082}
+      HDC_TICKET_ACCOUNT_KEY_FILE: /run/hdc-ticket/hdc-ticket.key
+      APP_ORIGINS: ${APP_ORIGINS:-http://localhost:3000,http://127.0.0.1:3000}
       SESSION_COOKIE_SECURE: ${SESSION_COOKIE_SECURE:-false}
       IT_JWT_SECRET: ${IT_JWT_SECRET:-cjl-ticket-local-development-jwt-secret-change-me}
+      M365_TENANT_ID: ${M365_TENANT_ID:-}
+      MAIL_TRANSPORT: ${MAIL_TRANSPORT:-}
+      SMTP_HOST: ${SMTP_HOST:-}
+      SMTP_PORT: ${SMTP_PORT:-25}
+      SMTP_FROM: ${SMTP_FROM:-}
+      SMTP_USER: ${SMTP_USER:-}
+      SMTP_PASSWORD: ${SMTP_PASSWORD:-}
+      M365_CLIENT_ID: ${M365_CLIENT_ID:-}
+      M365_CLIENT_SECRET: ${M365_CLIENT_SECRET:-}
+      M365_SENDER_EMAIL: ${M365_SENDER_EMAIL:-}
+      IT_NOTIFICATION_EMAIL: ${IT_NOTIFICATION_EMAIL:-}
+      SLA_TARGET_MINUTES: ${SLA_TARGET_MINUTES:-1440}
+      PUBLIC_APP_URL: ${PUBLIC_APP_URL:-}
+    volumes:
+      - type: bind
+        source: ${HDC_TICKET_ACCOUNT_KEY_SOURCE:-./.secrets/hdc-ticket.key}
+        target: /run/hdc-ticket/hdc-ticket.key
+        read_only: true
+        bind:
+          create_host_path: false
     depends_on:
       postgres:
         condition: service_healthy
@@ -63,8 +85,7 @@ services:
       context: .
       dockerfile: apps/web/Dockerfile
     ports:
-      # Listen on all host interfaces so other devices on the same LAN can connect.
-      - '${WEB_BIND_ADDRESS:-0.0.0.0}:${WEB_PORT:-3000}:8080'
+      - '${WEB_BIND_ADDRESS:-127.0.0.1}:${WEB_PORT:-3000}:8080'
     depends_on:
       api:
         condition: service_healthy
@@ -81,3 +102,5 @@ volumes:
 networks:
   helpdesk:
     driver: bridge
+  hdc-master-data:
+    external: true

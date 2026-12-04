@@ -23,8 +23,14 @@ describe('IT live stream', () => {
 it('sends content-free global notifications and expires guest presence', () => {
   const live = new ItLiveService();
   const global = Object.assign(new EventEmitter(), { write: vi.fn(), destroyed: false });
+  const guest = Object.assign(new EventEmitter(), { write: vi.fn(), destroyed: false });
   live.subscribe('admin', '@notifications', global as never);
+  live.subscribe('guest', '@tracking:private-room', guest as never);
+  live.chat('other-room', 'sender');
+  live.chat('private-room', 'sender', [], 'read');
+  expect(guest.write).toHaveBeenCalledTimes(1);
   live.chat('private-room', 'sender', ['private-mention']);
+  expect(guest.write).toHaveBeenLastCalledWith('event: chat\ndata: {}\n\n');
   expect(global.write).toHaveBeenCalledWith('event: notification\ndata: {}\n\n');
   expect(global.write).not.toHaveBeenCalledWith(expect.stringContaining('private-room'));
   const now = vi.spyOn(Date, 'now').mockReturnValue(100000);
@@ -35,4 +41,5 @@ it('sends content-free global notifications and expires guest presence', () => {
   expect(live.guestCount('ticket')).toBe(0);
   now.mockRestore();
   global.emit('close');
+  guest.emit('close');
 });

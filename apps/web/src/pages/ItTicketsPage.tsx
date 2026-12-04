@@ -3,14 +3,32 @@ import { useQuery } from '@tanstack/react-query';
 import { MessageCircle, Search } from 'lucide-react';
 import { Link, useSearchParams } from 'react-router-dom';
 import { Button } from '@/components/ui/button';
-import { PriorityBadge } from '@/components/PriorityBadge';
 import { Card, CardContent } from '@/components/ui/card';
 import { Input } from '@/components/ui/input';
 import { Table, TableCell, TableHead } from '@/components/ui/table';
 import { staff, ticketDepartments, tickets } from '@/features/it/api';
 import { StatusBadge } from '@/features/it/StatusBadge';
-import { statusItems } from '@/features/it/types';
+import { statusItems, type ItTicket } from '@/features/it/types';
 import { CopyTicketButton } from '@/features/it/CopyTicketButton';
+
+function SuccessTime({ ticket }: { ticket: ItTicket }) {
+  const succeededAt = ticket.succeededAt ??
+    (ticket.status === 'SUCCESS' ? ticket.resolvedAt : null);
+  if (!succeededAt) return '—';
+  const elapsedMinutes = Math.floor((Date.parse(succeededAt) - Date.parse(ticket.createdAt)) / 60_000);
+  return (
+    <>
+      <time dateTime={succeededAt}>
+        {new Date(succeededAt).toLocaleString('th-TH', { dateStyle: 'short', timeStyle: 'short' })}
+      </time>
+      {elapsedMinutes >= 0 && (
+        <small className="it-table-date">
+          {elapsedMinutes === 0 ? 'ใช้เวลาไม่ถึง 1 นาที' : `ใช้เวลา ${elapsedMinutes.toLocaleString('th-TH')} นาที`}
+        </small>
+      )}
+    </>
+  );
+}
 
 export default function ItTicketsPage() {
   const [params, setParams] = useSearchParams();
@@ -20,13 +38,12 @@ export default function ItTicketsPage() {
   const sort = params.get('sort') ?? 'newest';
   const departmentId = params.get('departmentId') ?? '';
   const assigneeId = params.get('assigneeId') ?? '';
-  const priority = params.get('priority') ?? '';
   const [input, setInput] = useState(search);
   const staffList = useQuery({ queryKey: ['it', 'staff'], queryFn: staff });
   const departmentList = useQuery({ queryKey: ['it', 'ticket-departments'], queryFn: ticketDepartments });
   const data = useQuery({
-    queryKey: ['it', 'tickets', status, search, page, sort, departmentId, assigneeId, priority],
-    queryFn: () => tickets(status, search, page, { sort, departmentId, assigneeId, priority }),
+    queryKey: ['it', 'tickets', status, search, page, sort, departmentId, assigneeId],
+    queryFn: () => tickets(status, search, page, { sort, departmentId, assigneeId }),
     refetchInterval: 15_000,
   });
   function setFilter(nextStatus: string, nextSearch = search, nextPage = 1) {
@@ -94,7 +111,6 @@ export default function ItTicketsPage() {
             <label>เรียงตาม<select aria-label="เรียงตามวันที่" value={sort} onChange={(event) => setExtraFilter('sort', event.target.value)}><option value="newest">ล่าสุดก่อน</option><option value="oldest">เก่าสุดก่อน</option></select></label>
             <label>แผนก<select aria-label="กรองแผนก" value={departmentId} onChange={(event) => setExtraFilter('departmentId', event.target.value)}><option value="">ทุกแผนก</option>{departmentList.data?.map((department) => <option key={department.id} value={department.id}>{department.name} · {department.businessUnit.site.name} / {department.businessUnit.name}</option>)}</select></label>
             <label>ผู้รับผิดชอบ<select aria-label="กรองผู้รับผิดชอบ" value={assigneeId} onChange={(event) => setExtraFilter('assigneeId', event.target.value)}><option value="">ทุกคน</option><option value="unassigned">ยังไม่มีผู้รับผิดชอบ</option>{staffList.data?.map((user) => <option key={user.id} value={user.id}>{user.fullName}</option>)}</select></label>
-            <label>ความสำคัญ<select aria-label="กรองความสำคัญ" value={priority} onChange={(event) => setExtraFilter('priority', event.target.value)}><option value="">ทุกระดับ</option><option value="HIGH">High</option><option value="MEDIUM">Medium</option><option value="LOW">Low</option><option value="CRITICAL">Critical</option></select></label>
           </div>
           {data.isError ? (
             <p role="alert" className="it-empty">
@@ -114,7 +130,7 @@ export default function ItTicketsPage() {
                   <TableHead>ผู้แจ้ง</TableHead>
                   <TableHead>แผนก</TableHead>
                   <TableHead>ผู้รับผิดชอบ</TableHead>
-                  <TableHead>ความสำคัญ</TableHead>
+                  <TableHead>เวลาสำเร็จ</TableHead>
                   <TableHead>สถานะ</TableHead>
                 </tr>
               </thead>
@@ -151,7 +167,7 @@ export default function ItTicketsPage() {
                     <TableCell>{ticket.department.name}</TableCell>
                     <TableCell>{ticket.assignee?.fullName ?? '—'}</TableCell>
                     <TableCell>
-                      <PriorityBadge priority={ticket.priority} />
+                      <SuccessTime ticket={ticket} />
                     </TableCell>
                     <TableCell>
                       <StatusBadge status={ticket.status} />

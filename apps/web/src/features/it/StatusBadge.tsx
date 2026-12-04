@@ -2,7 +2,7 @@ import { Archive, CircleAlert, CircleCheck, Clock3, LoaderCircle } from 'lucide-
 import { Badge } from '@/components/ui/badge';
 import { statusLabel, type ItStatus } from './types';
 
-export function StatusBadge({ status }: { status: ItStatus }) {
+export function StatusBadge({ status, label }: { status: ItStatus; label?: string }) {
   const Icon = {
     NEW_TASK: CircleAlert,
     IN_PROGRESS: LoaderCircle,
@@ -13,7 +13,7 @@ export function StatusBadge({ status }: { status: ItStatus }) {
   return (
     <Badge className={`it-status-badge status-${status.toLowerCase()}`}>
       <Icon size={14} strokeWidth={2.2} aria-hidden="true" />
-      {statusLabel(status)}
+      {label ?? statusLabel(status)}
     </Badge>
   );
 }

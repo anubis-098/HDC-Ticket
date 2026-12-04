@@ -1,12 +1,14 @@
-﻿import { Bell, BellOff, MessageCircle } from 'lucide-react';
+import { Bell, BellOff, MessageCircle } from 'lucide-react';
 import type { ReactNode } from 'react';
+import { usePublicLanguage } from '@/app/public-language';
 import { useChatSound } from './sound';
 import './chat.css';
 
 export function ChatSoundButton() {
+  const { t } = usePublicLanguage();
   const sound = useChatSound();
   const enabled = sound.ready && !sound.muted;
-  const label = enabled ? 'ปิดเสียงแจ้งเตือน' : 'เปิดเสียงแจ้งเตือน';
+  const label = enabled ? t('ปิดเสียงแจ้งเตือน', 'Mute notifications') : t('เปิดเสียงแจ้งเตือน', 'Enable notification sound');
   return (
     <button
       type="button"
@@ -72,6 +74,7 @@ export function ChatMessage({
   footer?: ReactNode;
   mentioned?: boolean;
 }) {
+  const { t, locale } = usePublicLanguage();
   return (
     <article
       data-message-id={id}
@@ -82,7 +85,7 @@ export function ChatMessage({
         {online !== undefined && (
           <i
             className={online ? 'online' : ''}
-            title={online ? 'ออนไลน์' : 'ออฟไลน์'}
+            title={online ? t('ออนไลน์', 'Online') : t('ออฟไลน์', 'Offline')}
           />
         )}
       </div>
@@ -91,7 +94,7 @@ export function ChatMessage({
           {nameContent ?? <strong>{name}</strong>}
           {role && <small>{role}</small>}
           <time dateTime={createdAt}>
-            {new Date(createdAt).toLocaleString('th-TH', {
+            {new Date(createdAt).toLocaleString(locale, {
               day: 'numeric',
               month: 'short',
               hour: '2-digit',

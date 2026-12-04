@@ -4,6 +4,12 @@ import { ChatNotificationsService } from '../src/it/chat-notifications.service';
 
 function setup() {
   const db = {
+    ticket: {
+      count: vi.fn().mockResolvedValue(38),
+      findMany: vi.fn().mockResolvedValue([
+        { id: 'ticket', createdAt: new Date('2026-10-28T09:00:00Z') },
+      ]),
+    },
     itChatMessage: {
       count: vi.fn().mockResolvedValue(4),
       findMany: vi
@@ -34,6 +40,9 @@ describe('chat notification summary', () => {
     });
     expect(result.unreadCount).toBe(6);
     expect(result.recent.map((m) => m.id)).toEqual(['guest', 'staff']);
+    expect(result.recentTickets.map((ticket) => ticket.id)).toEqual(['ticket']);
+    expect(result.newTaskCount).toBe(38);
+    expect(db.ticket.count).toHaveBeenCalledWith({ where: { status: 'NEW_TASK' } });
     expect(db.itChatMessage.count).toHaveBeenCalledWith({
       where: expect.objectContaining({
         userId: { not: 'admin' },
@@ -60,5 +69,7 @@ describe('chat notification summary', () => {
     });
     expect(db.ticketGuestMessage.count).not.toHaveBeenCalled();
     expect(db.ticketGuestMessage.findMany).not.toHaveBeenCalled();
+    expect(db.ticket.findMany).not.toHaveBeenCalled();
+    expect(db.ticket.count).not.toHaveBeenCalled();
   });
 });

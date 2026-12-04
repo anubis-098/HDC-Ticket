@@ -1,3 +1,5 @@
+import { validationCopy } from '@/features/ticket-wizard/validation-copy';
+import { usePublicLanguage } from '@/app/public-language';
 import { useRef, useState } from 'react';
 import { useFormContext, useWatch } from 'react-hook-form';
 import { Bold, Italic, Highlighter, ImagePlus } from 'lucide-react';
@@ -5,6 +7,7 @@ import { ReportContent } from '@/components/ReportContent';
 import type { TicketDraft } from '../types';
 
 export function DescriptionEditor() {
+  const { t, language } = usePublicLanguage();
   const {
     control,
     register,
@@ -20,14 +23,14 @@ export function DescriptionEditor() {
   const [linkOpen, setLinkOpen] = useState(false);
   const [url, setUrl] = useState('');
   const [message, setMessage] = useState('');
-  function insert(before: string, after = '', fallback = 'ข้อความ') {
+  function insert(before: string, after = '', fallback = t('ข้อความ', "text")) {
     const start = ref.current?.selectionStart ?? text.length;
     const end = ref.current?.selectionEnd ?? text.length;
     const selected = text.slice(start, end) || fallback;
     const next =
       text.slice(0, start) + before + selected + after + text.slice(end);
     if (next.length > 5000) {
-      setMessage('รายละเอียดต้องไม่เกิน 5,000 ตัวอักษร');
+      setMessage(t('รายละเอียดต้องไม่เกิน 5,000 ตัวอักษร', "The description must be 5,000 characters or fewer."));
       return;
     }
     setValue('description', next, { shouldDirty: true });
@@ -43,16 +46,16 @@ export function DescriptionEditor() {
   }
   return (
     <div className="form-field description-editor">
-      <label htmlFor="description">ปัญหาที่พบ:</label>
+      <label htmlFor="description">{t("ปัญหาที่พบ:", "Issue description:")}</label>
       <div
         className="description-toolbar"
         role="group"
-        aria-label="จัดรูปแบบข้อความ"
+        aria-label={t("จัดรูปแบบข้อความ", "Format text")}
       >
         <button
           type="button"
-          aria-label="ตัวหนา"
-          title="ตัวหนา"
+          aria-label={t("ตัวหนา", "Bold")}
+          title={t("ตัวหนา", "Bold")}
           onMouseDown={(event) => event.preventDefault()}
           onClick={() => insert('**', '**')}
         >
@@ -60,8 +63,8 @@ export function DescriptionEditor() {
         </button>
         <button
           type="button"
-          aria-label="ตัวเอียง"
-          title="ตัวเอียง"
+          aria-label={t("ตัวเอียง", "Italic")}
+          title={t("ตัวเอียง", "Italic")}
           onMouseDown={(event) => event.preventDefault()}
           onClick={() => insert('*', '*')}
         >
@@ -69,8 +72,8 @@ export function DescriptionEditor() {
         </button>
         <button
           type="button"
-          aria-label="ไฮไลท์"
-          title="ไฮไลท์"
+          aria-label={t("ไฮไลท์", "Highlight")}
+          title={t("ไฮไลท์", "Highlight")}
           onMouseDown={(event) => event.preventDefault()}
           onClick={() => insert('==', '==')}
         >
@@ -78,18 +81,18 @@ export function DescriptionEditor() {
         </button>
         <button
           type="button"
-          aria-label="เพิ่มรูปจากลิงก์"
-          title="เพิ่มรูปจากลิงก์"
+          aria-label={t("เพิ่มรูปจากลิงก์", "Add an image from a link")}
+          title={t("เพิ่มรูปจากลิงก์", "Add an image from a link")}
           onClick={() => setLinkOpen(!linkOpen)}
         >
           <ImagePlus size={18} />
         </button>
-        <small>เลือกข้อความแล้วกดจัดรูปแบบ</small>
+        <small>{t("เลือกข้อความแล้วกดจัดรูปแบบ", "Select text to format it")}</small>
       </div>
       {linkOpen && (
         <div className="description-image-link">
           <input
-            aria-label="ลิงก์รูปภาพ"
+            aria-label={t("ลิงก์รูปภาพ", "Image URL")}
             type="url"
             placeholder="https://…"
             value={url}
@@ -108,15 +111,15 @@ export function DescriptionEditor() {
                 )
                   throw new Error();
               } catch {
-                setMessage('กรุณาใส่ลิงก์รูปภาพ HTTPS ที่ถูกต้อง');
+                setMessage(t('กรุณาใส่ลิงก์รูปภาพ HTTPS ที่ถูกต้อง', "Enter a valid HTTPS image URL."));
                 return;
               }
-              insert(`\n![รูปประกอบ](${url})\n`, '', '');
+              insert(t(`\n![รูปประกอบ](${url})\n`, `\n![Issue image](${url})\n`), '', '');
               setLinkOpen(false);
               setUrl('');
             }}
           >
-            แทรกรูป
+            {t("แทรกรูป", "Insert image")}
           </button>
         </div>
       )}
@@ -134,16 +137,18 @@ export function DescriptionEditor() {
         aria-describedby="description-hint description-error"
       />
       <small id="description-hint">
-        ระบุอาการและสิ่งที่ลองแก้ไขแล้ว · {text.length.toLocaleString()} / 5,000
+        {t("ระบุอาการและสิ่งที่ลองแก้ไขแล้ว ·", "Describe the problem and what you have already tried ·")} {text.length.toLocaleString()} / 5,000
       </small>
       {(errors.description || message) && (
         <p id="description-error" role="alert" className="field-error">
-          {errors.description?.message || message}
+          {errors.description?.message
+            ? (language === 'en' ? validationCopy[errors.description.message] ?? errors.description.message : errors.description.message)
+            : message}
         </p>
       )}
       {text && (
         <div className="description-preview">
-          <small>ตัวอย่างข้อความ</small>
+          <small>{t("ตัวอย่างข้อความ", "Preview")}</small>
           <ReportContent text={text} />
         </div>
       )}

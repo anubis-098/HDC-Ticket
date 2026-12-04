@@ -1,3 +1,4 @@
+import { publicText } from '@/app/public-language';
 import { apiGet } from '@/lib/api';
 import type { CategoryOption, Option, Receipt, TicketDraft } from '../types';
 
@@ -51,7 +52,7 @@ export async function submitTicket(
     );
   } catch {
     throw new SubmissionError(
-      'ยังไม่ได้รับการยืนยันจากระบบ กรุณาลองส่งอีกครั้ง ระบบจะไม่สร้างเรื่องซ้ำ',
+      publicText('ยังไม่ได้รับการยืนยันจากระบบ กรุณาลองส่งอีกครั้ง ระบบจะไม่สร้างเรื่องซ้ำ', "Submission was not confirmed. You can retry without creating a duplicate ticket."),
       {},
       true,
     );
@@ -61,7 +62,7 @@ export async function submitTicket(
     throw new SubmissionError(
       typeof error.message === 'string'
         ? error.message
-        : 'ส่งเรื่องไม่สำเร็จ กรุณาลองอีกครั้ง',
+        : publicText('ส่งเรื่องไม่สำเร็จ กรุณาลองอีกครั้ง', "Could not submit the ticket. Please try again."),
       error.fields ?? {},
       response.status >= 500,
     );

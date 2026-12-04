@@ -21,6 +21,7 @@ export interface ItUser {
   role: 'SUPPORT' | 'ADMIN' | 'DEPARTMENT' | 'MANAGER';
   employeeId?: string | null;
   email?: string | null;
+  emailNotifications?: boolean;
   departmentId?: string | null;
   avatarId?: string | null;
   coverId?: string | null;
@@ -55,6 +56,7 @@ export interface ItTicket {
   location: string | null;
   createdAt: string;
   resolvedAt: string | null;
+  succeededAt?: string | null;
   closedAt: string | null;
   pendingReason: string | null;
   resolution: string | null;

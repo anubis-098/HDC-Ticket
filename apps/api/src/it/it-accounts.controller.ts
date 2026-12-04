@@ -66,6 +66,14 @@ export class ItAccountsController {
       body,
     );
   }
+  @Post('accounts/:id/email-notifications') async emailNotifications(
+    @Req() req: IncomingMessage,
+    @Param('id', new ParseUUIDPipe()) id: string,
+    @Body() body: unknown,
+  ) {
+    checkItWrite(req);
+    return this.accounts.setEmailNotifications((await this.auth.requireUser(req)).user, id, body);
+  }
   @Post('accounts/:id/password') async password(
     @Req() req: IncomingMessage,
     @Param('id', new ParseUUIDPipe()) id: string,

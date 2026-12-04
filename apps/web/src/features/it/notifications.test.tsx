@@ -1,4 +1,3 @@
-import { transferableAbortController } from 'node:util';
 import { act, render, screen, waitFor } from '@testing-library/react';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { createMemoryRouter, RouterProvider } from 'react-router-dom';
@@ -30,12 +29,16 @@ afterEach(() => {
 });
 
 describe('IT notifications across routes', () => {
-  it('plays once on a new message, updates the Task badge, and survives navigation', async () => {
+  it('plays for new messages and tickets across routes without replaying history', async () => {
     let summary = {
       unreadCount: 0,
+      newTaskCount: 0,
       recent: [] as { id: string; createdAt: string }[],
+      recentTickets: [{ id: 'existing-ticket', createdAt: '2026-10-28T09:00:00Z' }],
     };
-    vi.mocked(request).mockImplementation(async () => summary as never);
+    vi.mocked(request).mockImplementation(async (path) =>
+      (path === '/approvals' ? [] : summary) as never,
+    );
     class Stream {
       static instance: Stream;
       handlers = new Map<string, () => void>();
@@ -48,7 +51,6 @@ describe('IT notifications across routes', () => {
       }
     }
     vi.stubGlobal('EventSource', Stream);
-    vi.stubGlobal('AbortController', transferableAbortController().constructor);
     const client = new QueryClient({
       defaultOptions: { queries: { retry: false } },
     });
@@ -71,13 +73,14 @@ describe('IT notifications across routes', () => {
       </QueryClientProvider>,
     );
     await screen.findByText('Dashboard content');
-    await waitFor(() => expect(request).toHaveBeenCalled());
+    await waitFor(() => expect(client.getQueryData(['it', 'notifications', 'admin'])).toEqual(summary));
     expect(playChatSound).not.toHaveBeenCalled();
     await act(async () => {
       await router.navigate('/it/profile');
     });
     await screen.findByText('Profile content');
     summary = {
+      ...summary,
       unreadCount: 5,
       recent: [{ id: 'incoming', createdAt: '2026-10-28T12:00:00Z' }],
     };
@@ -86,6 +89,16 @@ describe('IT notifications across routes', () => {
       await screen.findByLabelText('ข้อความที่ยังไม่อ่าน 5 ข้อความ'),
     ).toHaveTextContent('5');
     expect(playChatSound).toHaveBeenCalledTimes(1);
+    summary = {
+      ...summary,
+      newTaskCount: 1,
+      recentTickets: [{ id: 'new-ticket', createdAt: '2026-10-28T13:00:00Z' }, ...summary.recentTickets],
+    };
+    act(() => Stream.instance.handlers.get('notification')?.());
+    await waitFor(() => expect(playChatSound).toHaveBeenCalledTimes(2));
+    expect(await screen.findByLabelText('งานใหม่ 1 รายการ')).toHaveTextContent('งานใหม่ 1');
+    expect(screen.getByText('มี Ticket ใหม่ในเมนู Task')).toBeInTheDocument();
+    expect(screen.getByLabelText('ข้อความที่ยังไม่อ่าน 5 ข้อความ')).toHaveTextContent('5');
     summary = { ...summary, unreadCount: 0 };
     act(() => Stream.instance.handlers.get('notification')?.());
     await waitFor(() =>
@@ -93,7 +106,12 @@ describe('IT notifications across routes', () => {
         screen.queryByLabelText('ข้อความที่ยังไม่อ่าน 5 ข้อความ'),
       ).not.toBeInTheDocument(),
     );
-    expect(playChatSound).toHaveBeenCalledTimes(1);
+    expect(playChatSound).toHaveBeenCalledTimes(2);
+    expect(screen.getByLabelText('งานใหม่ 1 รายการ')).toBeInTheDocument();
+    summary = { ...summary, newTaskCount: 0 };
+    act(() => Stream.instance.handlers.get('notification')?.());
+    await waitFor(() => expect(screen.queryByLabelText('งานใหม่ 1 รายการ')).not.toBeInTheDocument());
+    expect(playChatSound).toHaveBeenCalledTimes(2);
     view.unmount();
     expect(Stream.instance.close).toHaveBeenCalled();
     client.clear();

@@ -1,3 +1,5 @@
+import { localizedCategory } from '@/lib/category-label';
+import { usePublicLanguage } from '@/app/public-language';
 import { useState, type CSSProperties, type FormEvent, type FocusEvent, type MouseEvent } from 'react';
 import { useQueries, useQuery } from '@tanstack/react-query';
 import {
@@ -18,7 +20,6 @@ import {
   Check,
 } from 'lucide-react';
 import { Button } from '@/components/ui/button';
-import { PriorityBadge } from '@/components/PriorityBadge';
 import { StatusBadge } from '@/features/it/StatusBadge';
 import { TicketTimeline } from '@/components/TicketTimeline';
 import { ReportContent, ImagePreview } from '@/components/ReportContent';
@@ -37,6 +38,7 @@ import {
 } from '@/features/tracking/api';
 
 export function CopyTicketNumberButton({ ticketNumber }: { ticketNumber: string }) {
+  const { t } = usePublicLanguage();
   const [copied, setCopied] = useState(false);
 
   async function copyTicketNumber() {
@@ -50,19 +52,25 @@ export function CopyTicketNumberButton({ ticketNumber }: { ticketNumber: string 
   }
 
   return (
-    <Button type="button" variant="ghost" className="tracking-copy-ticket" onClick={() => void copyTicketNumber()} aria-label={`คัดลอกเลข Ticket ${ticketNumber}`} title="คัดลอกเลข Ticket">
+    <Button type="button" variant="ghost" className="tracking-copy-ticket" onClick={() => void copyTicketNumber()} aria-label={t(`คัดลอกเลข Ticket ${ticketNumber}`, `Copy ticket number ${ticketNumber}`)} title={t("คัดลอกเลข Ticket", "Copy ticket number")}>
       {copied ? <Check size={16} /> : <Copy size={16} />}
-      <span>{copied ? 'คัดลอกแล้ว' : 'Copy'}</span>
+      <span>{copied ? t('คัดลอกแล้ว', "Copied") : 'Copy'}</span>
     </Button>
   );
 }
 import '@/features/tracking/tracking.css';
 
+const englishStatus: Record<TrackingTicket['status'], string> = {
+  NEW_TASK: 'New', IN_PROGRESS: 'In progress', PENDING: 'Pending', SUCCESS: 'Resolved', CLOSED: 'Closed',
+};
+
 function Status({ status }: { status: TrackingTicket['status'] }) {
-  return <StatusBadge status={status} />;
+  const { language } = usePublicLanguage();
+  return <StatusBadge status={status} label={language === 'en' ? englishStatus[status] : undefined} />;
 }
-function date(value: string) {
-  return new Date(value).toLocaleString('th-TH', {
+function date(value: string, locale: string) {
+  return new Date(value).toLocaleString(locale, {
+    timeZone: 'Asia/Bangkok',
     dateStyle: 'medium',
     timeStyle: 'short',
   });
@@ -97,10 +105,11 @@ function TrackingAssignee({
 }
 
 function TaskList({ departmentId }: { departmentId: string }) {
+  const { t, locale, language } = usePublicLanguage();
   const [params, setParams] = useSearchParams();
   const search = params.get('search') ?? '';
   const grouped = params.get('view') === 'grouped';
-  const groups = grouped ? statusItems : [{ key: '' as const, label: 'ล่าสุด' }];
+  const groups = grouped ? statusItems : [{ key: '' as const, label: t('ล่าสุด', "Latest") }];
   const [input, setInput] = useState(search);
   const [pages, setPages] = useState<Record<string, number>>({});
   const queries = useQueries({ queries: groups.map((item) => ({
@@ -125,15 +134,15 @@ function TaskList({ departmentId }: { departmentId: string }) {
   return <>
     <div className="tracking-department">
       <ClipboardList size={20} />
-      <div><strong>{first?.department.name ?? 'งานของแผนก'}</strong><small>{first ? `${first.department.site} / ${first.department.unit}` : 'แผนกที่เลือก'}</small></div>
-      <span>{total} งาน</span><Link to="/track">เปลี่ยนแผนก</Link>
+      <div><strong>{first?.department.name ?? t('งานของแผนก', "Department tickets")}</strong><small>{first ? `${first.department.site} / ${first.department.unit}` : t('แผนกที่เลือก', "Selected department")}</small></div>
+      <span>{total} {t("งาน", "tickets")}</span><Link to="/track">{t("เปลี่ยนแผนก", "Change department")}</Link>
     </div>
     <section className="tracking-list-panel">
       <div className="tracking-toolbar">
-        <form onSubmit={submit}><Search size={17} /><input aria-label="ค้นหางาน" value={input} maxLength={120} placeholder="เลข Ticket / หัวข้อ / ชื่อผู้แจ้ง" onChange={(event) => setInput(event.target.value)} /><Button type="submit" variant="outline">ค้นหา</Button></form>
-        <button type="button" aria-label="โหลดรายการใหม่" onClick={refresh}><RefreshCw size={18} /></button>
-        <div className="tracking-view-switch" role="group" aria-label="มุมมองรายการงาน">
-          {[{ value: 'latest', label: 'ล่าสุด' }, { value: 'grouped', label: 'แยกหมวดหมู่' }].map((view) => (
+        <form onSubmit={submit}><Search size={17} /><input aria-label={t("ค้นหางาน", "Search tickets")} value={input} maxLength={120} placeholder={t("เลข Ticket / หัวข้อ / ชื่อผู้แจ้ง", "Ticket number / subject / requester")} onChange={(event) => setInput(event.target.value)} /><Button type="submit" variant="outline">{t("ค้นหา", "Search")}</Button></form>
+        <button type="button" aria-label={t("โหลดรายการใหม่", "Refresh tickets")} onClick={refresh}><RefreshCw size={18} /></button>
+        <div className="tracking-view-switch" role="group" aria-label={t("มุมมองรายการงาน", "Ticket list view")}>
+          {[{ value: 'latest', label: t('ล่าสุด', "Latest") }, { value: 'grouped', label: t('แยกหมวดหมู่', "Group by status") }].map((view) => (
             <button key={view.value} type="button" aria-pressed={(grouped ? 'grouped' : 'latest') === view.value} onClick={() => {
               const updated = new URLSearchParams(params);
               updated.set('view', view.value);
@@ -148,13 +157,13 @@ function TaskList({ departmentId }: { departmentId: string }) {
           const query = queries[index];
           const page = pages[item.key] ?? 1;
           return <section className="tracking-status-section" key={item.key}>
-            <header><h2>{item.key ? <Status status={item.key} /> : 'ล่าสุด · เรียงตามวันที่แจ้ง'}</h2><small>{query.data?.total ?? (query.isPending ? '…' : 0)} งาน</small></header>
-{query.isPending ? <p className="tracking-group-empty">กำลังโหลด…</p> : query.isError ? <p className="tracking-group-empty" role="alert">{query.error.message} <button onClick={() => void query.refetch()}>ลองอีกครั้ง</button></p> : query.data.items.length ? <div className="tracking-table-wrap"><table className="tracking-table"><thead><tr><th>Ticket</th><th>หัวข้อ</th><th>ผู้แจ้ง</th><th>ผู้รับผิดชอบ IT</th><th>สถานะ</th><th>ความสำคัญ</th><th>วันที่แจ้ง</th></tr></thead><tbody>{query.data.items.map((ticket) => <tr key={ticket.id} data-status={ticket.status} data-unread={trackingTicketIsUnread(departmentId, ticket, 'status') || trackingTicketIsUnread(departmentId, ticket, 'message')}><td><span className="tracking-ticket-id"><Link to={`/track/${departmentId}/${ticket.id}`} onClick={() => markTrackingTicketSeen(departmentId, ticket)}>{ticket.ticketNumber}</Link>{trackingTicketIsUnread(departmentId, ticket, 'status') && <span className="tracking-update"><span><Bell size={13} /><i /></span>Update</span>}{trackingTicketIsUnread(departmentId, ticket, 'message') && <span className="tracking-new-message"><span><MessageCircle size={13} /><i /></span>New Message</span>}</span></td><td className="tracking-table-title"><Link to={`/track/${departmentId}/${ticket.id}`} onClick={() => markTrackingTicketSeen(departmentId, ticket)}>{ticket.title}</Link></td><td className="tracking-requester" title={ticket.requesterName}>{ticket.requesterName}</td><td>{ticket.assignee ? <TrackingAssignee departmentId={departmentId} assignee={ticket.assignee} /> : 'รอรับงาน'}</td><td className="tracking-status-cell"><Status status={ticket.status} /></td><td><PriorityBadge priority={ticket.priority} /></td><td><time>{date(ticket.createdAt)}</time></td></tr>)}</tbody></table></div> : <p className="tracking-group-empty">ไม่พบงาน</p>}
-            {query.data && query.data.total > query.data.pageSize && <footer className="tracking-pagination"><small>หน้า {page} / {Math.ceil(query.data.total / query.data.pageSize)}</small><Button variant="outline" disabled={page === 1} onClick={() => setPages((old) => ({ ...old, [item.key]: page - 1 }))}>ก่อนหน้า</Button><Button variant="outline" disabled={page * query.data.pageSize >= query.data.total} onClick={() => setPages((old) => ({ ...old, [item.key]: page + 1 }))}>ถัดไป</Button></footer>}
+            <header><h2>{item.key ? <Status status={item.key} /> : t('ล่าสุด · เรียงตามวันที่แจ้ง', "Latest · sorted by submission date")}</h2><small>{query.data?.total ?? (query.isPending ? '…' : 0)} {t("งาน", "tickets")}</small></header>
+{query.isPending ? <p className="tracking-group-empty">{t("กำลังโหลด…", "Loading…")}</p> : query.isError ? <p className="tracking-group-empty" role="alert">{language === 'en' ? 'Could not load tickets.' : query.error.message} <button onClick={() => void query.refetch()}>{t("ลองอีกครั้ง", "Try again")}</button></p> : query.data.items.length ? <div className="tracking-table-wrap"><table className="tracking-table"><thead><tr><th>Ticket</th><th>{t("หัวข้อ", "Subject")}</th><th>{t("ผู้แจ้ง", "Requester")}</th><th>{t("ผู้รับผิดชอบ IT", "IT assignee")}</th><th>{t("สถานะ", "Status")}</th><th>{t("วันที่แจ้ง", "Submitted on")}</th></tr></thead><tbody>{query.data.items.map((ticket) => <tr key={ticket.id} data-status={ticket.status} data-unread={trackingTicketIsUnread(departmentId, ticket, 'status') || trackingTicketIsUnread(departmentId, ticket, 'message')}><td><span className="tracking-ticket-id"><Link to={`/track/${departmentId}/${ticket.id}`} onClick={() => markTrackingTicketSeen(departmentId, ticket)}>{ticket.ticketNumber}</Link>{trackingTicketIsUnread(departmentId, ticket, 'status') && <span className="tracking-update"><span><Bell size={13} /><i /></span>Update</span>}{trackingTicketIsUnread(departmentId, ticket, 'message') && <span className="tracking-new-message"><span><MessageCircle size={13} /><i /></span>New Message</span>}</span></td><td className="tracking-table-title"><Link to={`/track/${departmentId}/${ticket.id}`} onClick={() => markTrackingTicketSeen(departmentId, ticket)}>{ticket.title}</Link></td><td className="tracking-requester" title={ticket.requesterName}>{ticket.requesterName}</td><td>{ticket.assignee ? <TrackingAssignee departmentId={departmentId} assignee={ticket.assignee} /> : t('รอรับงาน', "Unassigned")}</td><td className="tracking-status-cell"><Status status={ticket.status} /></td><td><time>{date(ticket.createdAt, locale)}</time></td></tr>)}</tbody></table></div> : <p className="tracking-group-empty">{t("ไม่พบงาน", "No tickets found")}</p>}
+            {query.data && query.data.total > query.data.pageSize && <footer className="tracking-pagination"><small>{t("หน้า", "Page")} {page} / {Math.ceil(query.data.total / query.data.pageSize)}</small><Button variant="outline" disabled={page === 1} onClick={() => setPages((old) => ({ ...old, [item.key]: page - 1 }))}>{t("ก่อนหน้า", "Previous")}</Button><Button variant="outline" disabled={page * query.data.pageSize >= query.data.total} onClick={() => setPages((old) => ({ ...old, [item.key]: page + 1 }))}>{t("ถัดไป", "Next")}</Button></footer>}
           </section>;
         })}
       </div>
-      {total === 0 && queries.every((query) => !query.isPending) && <div className="tracking-empty"><ClipboardList size={28} /><p>ไม่พบงานที่ตรงกับการค้นหา</p><Link to="/report">เริ่มแจ้งปัญหาใหม่</Link></div>}
+      {total === 0 && queries.every((query) => !query.isPending) && <div className="tracking-empty"><ClipboardList size={28} /><p>{t("ไม่พบงานที่ตรงกับการค้นหา", "No tickets match your search.")}</p><Link to="/report">{t("เริ่มแจ้งปัญหาใหม่", "Report a new issue")}</Link></div>}
     </section>
   </>;
 }
@@ -166,6 +175,7 @@ function TaskDetail({
   departmentId: string;
   ticketId: string;
 }) {
+  const { t, locale, language } = usePublicLanguage();
   const query = useQuery({
     queryKey: ['tracking-ticket', departmentId, ticketId],
     queryFn: () =>
@@ -173,12 +183,12 @@ function TaskDetail({
     refetchInterval: 10_000,
   });
   if (query.isPending)
-    return <p className="tracking-empty">กำลังโหลดรายละเอียด…</p>;
+    return <p className="tracking-empty">{t("กำลังโหลดรายละเอียด…", "Loading ticket details…")}</p>;
   if (query.isError)
     return (
       <p role="alert" className="tracking-empty">
         {query.error.message}{' '}
-        <button onClick={() => void query.refetch()}>ลองอีกครั้ง</button>
+        <button onClick={() => void query.refetch()}>{t("ลองอีกครั้ง", "Try again")}</button>
       </p>
     );
   const item = query.data;
@@ -191,67 +201,66 @@ function TaskDetail({
             <CopyTicketNumberButton ticketNumber={item.ticketNumber} />
           </span>
           <Status status={item.status} />
-          <PriorityBadge priority={item.priority} />
         </div>
         <h2>{item.title}</h2>
-        {item.approvalStatus && item.approvalStatus !== 'NOT_REQUIRED' && <p role="status">การอนุมัติ: {({ PENDING: 'รอหัวหน้าอนุมัติ', EVIDENCE_PENDING: 'รอ IT ตรวจหลักฐาน', APPROVED: 'อนุมัติแล้ว', REJECTED: 'ไม่อนุมัติ', NEEDS_INFO: 'ขอข้อมูลเพิ่มเติม — กรุณาส่งรายละเอียดในแชท' } as Record<string, string>)[item.approvalStatus]}</p>}
-        <p className="tracking-category">{item.categoryPath}</p>
+        {item.approvalStatus && item.approvalStatus !== 'NOT_REQUIRED' && <p role="status">{t("การอนุมัติ:", "Approval:")} {({ PENDING: t('รอหัวหน้าอนุมัติ', "Waiting for manager approval"), EVIDENCE_PENDING: t('รอ IT ตรวจหลักฐาน', "Waiting for IT to review evidence"), APPROVED: t('อนุมัติแล้ว', "Approved"), REJECTED: t('ไม่อนุมัติ', "Rejected"), NEEDS_INFO: t('ขอข้อมูลเพิ่มเติม — กรุณาส่งรายละเอียดในแชท', "More information needed. Please send details in the chat.") } as Record<string, string>)[item.approvalStatus]}</p>}
+        <p className="tracking-category">{item.categorySegments?.map((category) => localizedCategory(category, language)).join(' / ') || item.categoryPath}</p>
         <dl>
           <div>
-            <dt>ผู้แจ้ง</dt>
+            <dt>{t("ผู้แจ้ง", "Requester")}</dt>
             <dd>{item.requesterName}</dd>
           </div>
           <div>
-            <dt>ผู้รับผิดชอบ IT</dt>
-            <dd>{item.assignee?.fullName ?? 'รอเจ้าหน้าที่รับงาน'}</dd>
+            <dt>{t("ผู้รับผิดชอบ IT", "IT assignee")}</dt>
+            <dd>{item.assignee?.fullName ?? t('รอเจ้าหน้าที่รับงาน', "Waiting for IT to claim the ticket")}</dd>
           </div>
           <div>
-            <dt>แผนก</dt>
+            <dt>{t("แผนก", "Department")}</dt>
             <dd>{item.department.name}</dd>
           </div>
           <div>
-            <dt>พื้นที่ / หน่วยงาน</dt>
+            <dt>{t("พื้นที่ / หน่วยงาน", "Site / Business unit")}</dt>
             <dd>
               {item.department.site} / {item.department.unit}
             </dd>
           </div>
           <div>
-            <dt>แจ้งเมื่อ</dt>
-            <dd>{date(item.createdAt)}</dd>
+            <dt>{t("แจ้งเมื่อ", "Submitted")}</dt>
+            <dd>{date(item.createdAt, locale)}</dd>
           </div>
           {item.resolvedAt && (
             <div>
-              <dt>แก้ไขสำเร็จ</dt>
-              <dd>{date(item.resolvedAt)}</dd>
+              <dt>{t("แก้ไขสำเร็จ", "Resolved")}</dt>
+              <dd>{date(item.resolvedAt, locale)}</dd>
             </div>
           )}
           {item.closedAt && (
             <div>
-              <dt>ปิดงาน</dt>
-              <dd>{date(item.closedAt)}</dd>
+              <dt>{t("ปิดงาน", "Closed")}</dt>
+              <dd>{date(item.closedAt, locale)}</dd>
             </div>
           )}
         </dl>
         <div className="tracking-description">
-          <h3>ปัญหาที่พบ</h3>
+          <h3>{t("ปัญหาที่พบ", "Issue description")}</h3>
           <ReportContent text={item.description} />
         </div>
         {item.pendingReason && (
           <div className="tracking-note">
-            <h3>รายละเอียดการรอดำเนินการ</h3>
+            <h3>{t("รายละเอียดการรอดำเนินการ", "Pending reason")}</h3>
             <p>{item.pendingReason}</p>
           </div>
         )}
         {item.resolution && (
           <div className="tracking-note resolved">
-            <h3>ผลการแก้ไข</h3>
+            <h3>{t("ผลการแก้ไข", "Resolution")}</h3>
             <ReportContent text={item.resolution} />
           </div>
         )}
         {item.attachments.length > 0 && (
           <div className="tracking-attachments">
             <h3>
-              <Paperclip size={16} /> ไฟล์แนบ ({item.attachments.length})
+              <Paperclip size={16} /> {t("ไฟล์แนบ (", "Attachments (")}{item.attachments.length})
             </h3>
             {item.attachments.map((file) => (
               <div key={file.id}>
@@ -273,8 +282,8 @@ function TaskDetail({
             ))}
           </div>
         )}
-        <section className="tracking-history" aria-label="ประวัติการดำเนินงาน">
-          <h3>ประวัติการดำเนินงาน</h3>
+        <section className="tracking-history" aria-label={t("ประวัติการดำเนินงาน", "Activity history")}>
+          <h3>{t("ประวัติการดำเนินงาน", "Activity history")}</h3>
           <TicketTimeline events={item.history} />
         </section>
       </section>
@@ -288,6 +297,7 @@ function TaskDetail({
 }
 
 export default function TrackingPage() {
+  const { t } = usePublicLanguage();
   const { departmentId, ticketId } = useParams();
   const navigate = useNavigate();
   return (
@@ -299,17 +309,17 @@ export default function TrackingPage() {
             className="tracking-back"
           >
             <ArrowLeft size={16} />
-            {ticketId ? 'กลับรายการงาน' : 'หน้าหลัก'}
+            {ticketId ? t('กลับรายการงาน', "Back to tickets") : t('หน้าหลัก', "Home")}
           </Link>
-          <h1>ติดตามงาน</h1>
+          <h1>{t("ติดตามงาน", "Track a ticket")}</h1>
           <p>
             {ticketId
-              ? 'รายละเอียดงานและบทสนทนากับ IT'
-              : 'งานแจ้งปัญหาของแผนกคุณ'}
+              ? t('รายละเอียดงานและบทสนทนากับ IT', "Ticket details and conversation with IT")
+              : t('งานแจ้งปัญหาของแผนกคุณ', "Tickets reported by your department")}
           </p>
         </div>
         <Button asChild variant="outline">
-          <Link to="/report">แจ้งปัญหาใหม่</Link>
+          <Link to="/report">{t("แจ้งปัญหาใหม่", "Report a new issue")}</Link>
         </Button>
       </div>
       {!departmentId ? (

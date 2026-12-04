@@ -50,6 +50,27 @@ export class ItTicketsController {
     return this.tickets.breakdown(user);
   }
 
+  @Get('state')
+  @Header('Cache-Control', 'no-store')
+  async state(@Req() request: IncomingMessage) {
+    const { user } = await this.auth.requireUser(request);
+    return this.tickets.state(user);
+  }
+
+  @Get('dashboard/sla')
+  @Header('Cache-Control', 'no-store')
+  async slaSummary(@Req() request: IncomingMessage) {
+    const { user } = await this.auth.requireUser(request);
+    return this.tickets.slaSummary(user);
+  }
+
+  @Get('dashboard/ticket-heatmap')
+  @Header('Cache-Control', 'no-store')
+  async ticketHeatmap(@Req() request: IncomingMessage, @Query('month') month: string) {
+    const { user } = await this.auth.requireUser(request);
+    return this.tickets.ticketHeatmap(month, user);
+  }
+
   @Get('tickets')
   @Header('Cache-Control', 'no-store')
   async list(

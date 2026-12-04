@@ -87,7 +87,18 @@ enum ItRole {
   DEPARTMENT
 }
 
+model SmtpSetting {
+  id      Int     @id
+  active  Boolean
+  host    String  @db.VarChar(253)
+  port    Int
+  sender  String  @db.VarChar(254)
+
+  @@map("smtp_settings")
+}
+
 model ItUser {
+  emailNotifications Boolean @default(false) @map("email_notifications")
   id           String      @id @default(uuid()) @db.Uuid
   username     String      @unique @db.VarChar(50)
   passwordHash String      @map("password_hash") @db.VarChar(255)
@@ -191,6 +202,10 @@ model Employee {
 }
 
 model Ticket {
+  unclaimedMailSentAt DateTime? @map("unclaimed_mail_sent_at") @db.Timestamptz(3)
+  unclaimedMailNextAt DateTime? @map("unclaimed_mail_next_at") @db.Timestamptz(3)
+  approvedMailSentAt DateTime? @map("approved_mail_sent_at") @db.Timestamptz(3)
+  approvedMailNextAt DateTime? @map("approved_mail_next_at") @db.Timestamptz(3)
   approvalStatus String @default("NOT_REQUIRED") @map("approval_status") @db.VarChar(30)
   approverId String? @map("approver_id") @db.Uuid
   approverEmail String? @map("approver_email") @db.VarChar(254)

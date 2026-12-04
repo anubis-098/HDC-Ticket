@@ -1,3 +1,5 @@
+import { localizedCategory } from '@/lib/category-label';
+import { usePublicLanguage } from '@/app/public-language';
 import { useRef, useState } from 'react';
 import { useForm, useWatch } from 'react-hook-form';
 import { useQuery } from '@tanstack/react-query';
@@ -21,11 +23,12 @@ const fieldsByStep: (keyof TicketDraft)[][] = [
   ['departmentId'],
   ['employeeId', 'requesterName', 'requesterPhone', 'requesterEmail'],
   ['categoryId'],
-  ['description', 'priority'],
+  ['description'],
   [],
 ];
 
 export function useTicketWizard() {
+  const { t, language } = usePublicLanguage();
   const form = useForm<TicketDraft>({
     defaultValues: emptyDraft,
     shouldUnregister: false,
@@ -49,6 +52,7 @@ export function useTicketWizard() {
     draft: TicketDraft;
     files: File[];
     categoryPath: string;
+    categoryPathEn: string;
   } | null>(null);
   const navigate = useNavigate();
   const sites = useQuery({ queryKey: ['sites'], queryFn: getSites });
@@ -85,6 +89,10 @@ export function useTicketWizard() {
     }
     if (field === 'businessUnitId' && id !== form.getValues('businessUnitId'))
       form.setValue('departmentId', '');
+    if (field === 'categoryId' && id !== form.getValues('categoryId')) {
+      form.setValue('approverEmail', '');
+      form.setValue('approvalMethod', '');
+    }
     form.setValue(field, id, { shouldDirty: true });
     form.clearErrors(field);
   }
@@ -145,6 +153,9 @@ export function useTicketWizard() {
           categoryPath: categoryPath(categories.data ?? [], data.categoryId)
             .map((item) => item.name)
             .join(' / '),
+          categoryPathEn: categoryPath(categories.data ?? [], data.categoryId)
+            .map((item) => localizedCategory(item, 'en'))
+            .join(' / '),
         };
       const reducedMotion = window.matchMedia?.(
         '(prefers-reduced-motion: reduce)',
@@ -161,7 +172,7 @@ export function useTicketWizard() {
               () =>
                 reject(
                   new SubmissionError(
-                    'ระบบใช้เวลานานเกินไป กรุณาตรวจสอบการเชื่อมต่อแล้วลองส่งอีกครั้ง',
+                    t('ระบบใช้เวลานานเกินไป กรุณาตรวจสอบการเชื่อมต่อแล้วลองส่งอีกครั้ง', "The request timed out. Check your connection and try again."),
                     {},
                     true,
                   ),
@@ -172,7 +183,7 @@ export function useTicketWizard() {
         ]),
         new Promise((resolve) => setTimeout(resolve, reducedMotion ? 0 : 850)),
       ]);
-      const receipt = { ...response, categoryPath: attempt.current.categoryPath };
+      const receipt = { ...response, categoryPath: attempt.current.categoryPath, categoryPathEn: attempt.current.categoryPathEn };
       try {
         sessionStorage.setItem('helpdesk-receipt', JSON.stringify(receipt));
       } catch {
@@ -191,7 +202,7 @@ export function useTicketWizard() {
         cause instanceof SubmissionError
           ? cause
           : new SubmissionError(
-              'ยังไม่ได้รับการยืนยัน กรุณาลองส่งอีกครั้ง',
+              t('ยังไม่ได้รับการยืนยัน กรุณาลองส่งอีกครั้ง', "Submission was not confirmed. Please try again."),
               {},
               true,
             );
@@ -212,7 +223,7 @@ export function useTicketWizard() {
     department:
       departments.data?.find((v) => v.id === draft.departmentId)?.name ?? '',
     category: categoryPath(categories.data ?? [], draft.categoryId)
-      .map((item) => item.name)
+      .map((item) => localizedCategory(item, language))
       .join(' / '),
   };
   return {

@@ -1,4 +1,4 @@
-﻿import {
+import {
   act,
   fireEvent,
   render,
@@ -23,11 +23,18 @@ vi.mock('./api', () => ({
 }));
 afterEach(() => {
   vi.clearAllMocks();
+  vi.unstubAllGlobals();
   sessionStorage.clear();
 });
 
 describe('user case chat sound', () => {
   it('sounds only for new IT replies and displays online status and own messages', async () => {
+    const stream = new EventTarget();
+    const close = vi.fn();
+    const eventSource = vi.fn(function () {
+      return Object.assign(stream, { close });
+    });
+    vi.stubGlobal('EventSource', eventSource);
     const messages = [
       {
         id: 'old',
@@ -67,17 +74,17 @@ describe('user case chat sound', () => {
     await screen.findByText('รับเรื่องแล้ว');
     expect(await screen.findByText('ทีม IT ออนไลน์ 1 คน')).toBeInTheDocument();
     expect(playChatSound).not.toHaveBeenCalled();
+    expect(eventSource).toHaveBeenCalledWith('/api/v1/tracking/dep/tickets/ticket/events');
     messages.push({
       ...messages[0],
       id: 'new',
       message: 'แก้ไขแล้วครับ',
       createdAt: '2026-10-28T11:00:00Z',
     });
-    await act(async () => {
-      await client.invalidateQueries({ queryKey: ['tracking-chat'] });
-    });
+    act(() => stream.dispatchEvent(new Event('chat')));
     await screen.findByText('แก้ไขแล้วครับ');
     await waitFor(() => expect(playChatSound).toHaveBeenCalledTimes(1));
+    expect(screen.getByText('เจ้าหน้าที่ IT ตอบข้อความแล้ว')).toBeInTheDocument();
     await act(async () => {
       await client.invalidateQueries({ queryKey: ['tracking-chat'] });
     });
@@ -94,6 +101,7 @@ describe('user case chat sound', () => {
     ).toHaveClass('own');
     expect(playChatSound).toHaveBeenCalledTimes(1);
     view.unmount();
+    expect(close).toHaveBeenCalled();
     client.clear();
   });
 });

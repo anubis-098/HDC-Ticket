@@ -1,3 +1,4 @@
+import type { PublicLanguage } from '@/app/public-language';
 import type { Receipt } from './types';
 
 // Code 39 wide/narrow patterns (standard values verified against ZXing Code39Reader).
@@ -57,9 +58,11 @@ function escapeXml(value: string) {
   return value.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;').replace(/'/g, '&apos;');
 }
 
-export function receiptSvg(receipt: Receipt) {
+export function receiptSvg(receipt: Receipt, language: PublicLanguage = 'th') {
   const { bars, width } = referenceBars(receipt.ticketNumber);
-  const lines = categoryLines(receipt);
+  const lines = categoryLines(language === 'en' && typeof receipt.categoryPathEn === 'string'
+    ? { ...receipt, categoryPath: receipt.categoryPathEn }
+    : receipt);
   const extraHeight = lines.length ? 60 + lines.length * 38 : 0;
   const height = 680 + extraHeight;
   const date = new Date(receipt.createdAt).toLocaleString('en-GB', {
@@ -78,7 +81,7 @@ export function receiptSvg(receipt: Receipt) {
       <text x="600" y="285" text-anchor="middle" font-size="${receipt.ticketNumber.length > 12 ? 66 : 86}" font-weight="700" letter-spacing="4">${receipt.ticketNumber}</text>
       <text x="600" y="338" text-anchor="middle" font-size="24">${date} (ICT)</text>
       <text x="600" y="392" text-anchor="middle" font-size="20" letter-spacing="3">RECEIVED · WAITING FOR IT</text>
-      ${lines.length ? `<text x="600" y="449" text-anchor="middle" font-size="22" font-weight="700">ประเภทปัญหา</text>${lines.map((line, index) => `<text x="600" y="${491 + index * 38}" text-anchor="middle" font-size="30">${escapeXml(line)}</text>`).join('')}` : ''}
+      ${lines.length ? `<text x="600" y="449" text-anchor="middle" font-size="22" font-weight="700">${language === 'en' ? 'Issue category' : 'ประเภทปัญหา'}</text>${lines.map((line, index) => `<text x="600" y="${491 + index * 38}" text-anchor="middle" font-size="30">${escapeXml(line)}</text>`).join('')}` : ''}
       <path d="M28 ${445 + extraHeight}H1172" stroke="#784015" stroke-opacity=".45" stroke-width="2" stroke-dasharray="10 9"/>
       <rect x="135" y="${480 + extraHeight}" width="930" height="125" rx="10" fill="#fff"/>
       <g transform="translate(150 ${495 + extraHeight}) scale(${900 / width} 1)" fill="#171717">
@@ -90,13 +93,13 @@ export function receiptSvg(receipt: Receipt) {
   </svg>`;
 }
 
-export function receiptImageUrl(receipt: Receipt) {
-  return `data:image/svg+xml;charset=utf-8,${encodeURIComponent(receiptSvg(receipt))}`;
+export function receiptImageUrl(receipt: Receipt, language: PublicLanguage = 'th') {
+  return `data:image/svg+xml;charset=utf-8,${encodeURIComponent(receiptSvg(receipt, language))}`;
 }
 
-export async function receiptPng(receipt: Receipt): Promise<Blob> {
+export async function receiptPng(receipt: Receipt, language: PublicLanguage = 'th'): Promise<Blob> {
   const image = new Image();
-  image.src = receiptImageUrl(receipt);
+  image.src = receiptImageUrl(receipt, language);
   await image.decode();
   const canvas = document.createElement('canvas');
   canvas.width = 1200;

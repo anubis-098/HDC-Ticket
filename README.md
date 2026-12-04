@@ -47,7 +47,7 @@ docker compose run --rm --no-deps -e NODE_ENV=development api npm run db:verify
 docker compose up -d
 ```
 
-Open `http://localhost:3000`. Check `http://localhost:3000/api/v1/health`; readiness returns HTTP 200 only when a database query succeeds, and HTTP 503 when it fails. API startup requires a working database. PostgreSQL and the API have no published host ports. Nginx publishes host port 3000 on all interfaces by default. Set `WEB_BIND_ADDRESS=127.0.0.1` for local-only access. For LAN access, include the host URL with port 3000 in `APP_ORIGINS`. This is a local development foundation, not an HTTPS production deployment. Integrate the organization's existing reverse proxy and trusted certificate in the deployment phase.
+Open `http://localhost:3000`. Check `http://localhost:3000/api/v1/health`; readiness returns HTTP 200 only when a database query succeeds, and HTTP 503 when it fails. API startup requires a working database. PostgreSQL and the API have no published host ports. Nginx binds to `127.0.0.1` by default. For LAN access, set `WEB_BIND_ADDRESS` to the server's internal IP, add the exact browser origin to `APP_ORIGINS`, and restrict the listener to trusted office or VPN networks. Guest tracking exposes ticket details, chat, and files by department, so keep the service behind that network boundary. For internal HTTPS, use the organization's reverse proxy and trusted certificate.
 
 The `it:create-admin` command creates `itadmin` only when it does not already exist, prints a randomly generated password once, and stores only its Argon2id hash. Save that password securely. Staff log in at `http://localhost:3000/it/login`; the Dashboard is `/it/dashboard`, while the separate Task list is `/it/tickets`. IT login uses an HS256 JWT in an HttpOnly, SameSite=Strict cookie with a 24-hour expiry; the server also stores a hash of the token in PostgreSQL so logout, account changes and password resets can revoke it. Local HTTP uses `SESSION_COOKIE_SECURE=false` in Compose. Set it to `true` behind HTTPS and replace the development `IT_JWT_SECRET` with a long random secret. Administrators manage accounts at `/it/accounts`; all users edit their own profile and password at `/it/profile`.
 
@@ -67,7 +67,7 @@ Open `http://localhost:5173`. Reporting requires the API and seeded PostgreSQL d
 
 New employee reports enter `New Task` automatically with no assignee. An IT staff member claims or assigns a task to an active IT user, which moves it to `In Progress`. From there it can move to `Pending` only with a reason, resume `In Progress`, or move to `Success` only with a resolution note. Success records the resolution timestamp. A separate action moves `Success` to `Closed` and records the closer and closure time. Status changes are stored in the ticket event history. The compact Dashboard shows five current status counts, a gradient area chart, recent tickets and a shared IT Team Chat panel; the separate Task page provides filtering, search, pagination and detail/transition controls. The chart switches between the last 7 and 30 days, using Asia/Bangkok dates. It counts transitions *into* each status per day (including guest submissions as New Task), not the number of tickets still in each status at day end.
 
-IT Team Chat is restricted to Administrator and Super Admin accounts. Task Chat also allows Department accounts for their own department only. Messages are retained in PostgreSQL; the UI displays the latest 100 and updates through authenticated server-sent events, falling back to polling when disconnected. `@username` mentions are highlighted and incoming messages play a short browser sound when permitted. Presence is refreshed while the workspace is visible. Each sender is limited to 60 messages per minute. Read receipts are marked for visible messages while the tab is focused. Chat attachments (up to 20 MiB per file) and report attachments (up to three files of 20 MiB each) are stored as database bytes with authenticated, room/ticket-scoped retrieval. Profile images retain their 8 MiB limit. Uploads are limited to 30 per account per hour. Database backups must include these files. Image signatures are checked; other files download as octet-stream, but malware scanning and a retention job remain production follow-ups. Unsent chat uploads remain in the database.
+IT Team Chat is restricted to Administrator and Super Admin accounts. Task Chat also allows Department accounts for their own department only. Messages are retained in PostgreSQL; the UI displays the latest 100 and updates through authenticated server-sent events, falling back to polling when disconnected. `@username` mentions are highlighted and incoming messages play a short browser sound when permitted. Presence is refreshed while the workspace is visible. Each sender is limited to 60 messages per minute. Read receipts are marked for visible messages while the tab is focused. Chat attachments (up to 20 MiB per file) and report attachments (up to six files of 20 MiB each, with an 80 MiB combined limit) are stored as database bytes with authenticated, room/ticket-scoped retrieval. Profile images retain their 8 MiB limit. Uploads are limited to 30 per account per hour. Database backups must include these files. Image signatures are checked; other files download as octet-stream, but malware scanning and a retention job remain production follow-ups. Unsent chat uploads remain in the database.
 
 ### Accounts and presence
 
@@ -84,9 +84,9 @@ The redesigned CJ-color landing page combines a prominent report action, concise
 
 ## Guest submission behavior
 
-Public endpoints are `/api/v1/public/sites`, `/business-units?siteId=...`, `/departments?businessUnitId=...`, `/categories`, `POST /tickets` (JSON) and `POST /tickets-with-files` (multipart with a JSON `draft` field and up to three `files`, each at most 20 MB). Only active safe option fields are exposed; there is no public ticket list or lookup. Submission requires an allowed Origin and a UUID `Idempotency-Key`. Unknown fields including status are rejected. The backend fixes initial status to NEW_TASK and accepts only HIGH, MEDIUM or LOW priority (default MEDIUM for older clients), applies input bounds and a honeypot, and permits 120 new requests per source IP per 10 minutes to accommodate office NAT. This bounded in-memory limit is for a single API instance and resets on restart. Nginx overwrites the trusted client-IP header; keep the API private.
+Public endpoints are `/api/v1/public/sites`, `/business-units?siteId=...`, `/departments?businessUnitId=...`, `/categories`, `POST /tickets` (JSON) and `POST /tickets-with-files` (multipart with a JSON `draft` field and up to six `files`, each at most 20 MiB, with an 80 MiB combined limit). A separate guest tracking API lists and opens tickets by department. Submission requires an allowed Origin and a UUID `Idempotency-Key`. Unknown fields including status are rejected. The backend fixes initial status to NEW_TASK and accepts only HIGH, MEDIUM or LOW priority (default MEDIUM for older clients), applies input bounds and a honeypot, and permits 120 new requests per source IP per 10 minutes to accommodate office NAT. This bounded in-memory limit is for a single API instance and resets on restart. Nginx overwrites the trusted client-IP header; keep the API private.
 
-A PostgreSQL counter issues `CJL-YYYYNNNNNN` references atomically using the UTC year. Ticket, counter and initial event are committed in one transaction. Duplicate keys return the original receipt only for the same normalized payload; changed payloads return 409. Keys remain associated with tickets without an expiry for this phase. An uncertain browser response freezes the submitted details and retries with the same key to prevent duplicates. The browser keeps only the non-PII receipt in session storage; unfinished draft data stays in memory and is cleared on reload. Sequence gaps are normal after verification records are cleaned up. Requests store contact information for IT follow-up; define the organization's retention policy before production rollout.
+A global PostgreSQL counter issues references such as `CJL-000001` atomically. Ticket, counter and initial event are committed in one transaction. Duplicate keys return the original receipt only for the same normalized payload; changed payloads return 409. Keys remain associated with tickets without an expiry for this phase. An uncertain browser response freezes the submitted details and retries with the same key to prevent duplicates. The browser keeps only the non-PII receipt in session storage; unfinished draft data stays in memory and is cleared on reload. Sequence gaps are normal after verification records are cleaned up. Requests store contact information for IT follow-up; define the organization's retention policy before production rollout.
 
 ## Phase 2 verification
 
@@ -94,8 +94,8 @@ API unit/integration tests cover invalid input, reserved fields, rate limiting, 
 
 ```sh
 docker compose exec -e RUN_GUEST_INTEGRATION=1 api npm test
-docker compose run --rm --no-deps -e RUN_IT_INTEGRATION=1 -e IT_TEST_BASE=http://api:3000/api/v1 -v D:/Code/CJ-Ticket/apps/api/test:/app/apps/api/test:ro api npm test
-docker compose run --rm --no-deps -e NODE_ENV=test -v D:/Code/CJ-Ticket/apps/web:/app/apps/web:ro --workdir /app/apps/web api npm test
+docker compose run --rm --no-deps -e RUN_IT_INTEGRATION=1 -e IT_TEST_BASE=http://api:3000/api/v1 -v ./apps/api/test:/app/apps/api/test:ro api npm test
+docker compose run --rm --no-deps -e NODE_ENV=test -v ./apps/web:/app/apps/web:ro --workdir /app/apps/web api npm test
 ```
 
 Use the integration command only on the local development database. It creates synthetic records and deletes only the records identified by the UUIDs generated by that test run; existing tickets remain untouched. The frontend command mounts this workspace read-only and uses the container's Linux dependencies.
@@ -122,7 +122,9 @@ IT and public case tracking share the chat header, message bubbles, image viewer
 
 The IT layout subscribes to content-free notification events on every authenticated page and refreshes the account-scoped summary at /api/v1/it/chat/notifications. It also polls every five seconds, including background tabs where the browser permits. The dark-red Task badge counts unread incoming task messages across all pages, excluding the current account's messages and team-room messages. It decreases after visible messages are marked read. Department accounts only receive summaries for their department. Team messages can trigger IT sounds but are not counted on Task.
 
-User case chat checks for new IT replies every five seconds. Existing history, own messages and repeated responses do not replay the notification. Click the bell to enable/test sound; mute is remembered on this browser. Audio still depends on browser interaction, device volume and background-tab policies; it cannot run after closing the site.
+IT and guest case chat receive live updates while their event streams are connected and poll every two seconds if disconnected. Reconnecting refreshes chat to recover missed messages. Existing history, own messages and repeated responses do not replay the notification. Click the bell to enable or test sound. Mute is remembered in the browser. Audio depends on browser interaction, device volume and background-tab policies.
+
+IT hears new team messages and incoming case messages, including guest messages. Administrator and Super Admin accounts also hear new tickets after the report is saved. The header bell controls all of these sounds. The red “งานใหม่” badge on Task counts tickets in NEW_TASK. The separate unread badge counts unread case messages.
 
 Howler.js core 2.2.4 is vendored under apps/web/vendor/howler with its MIT license and a local file dependency. The original two-note WAV is served from /sounds/chat-notification.wav; no external audio service is needed. Both Docker build stages copy the local dependency before npm ci. After changing these features, rebuild both services:
 
@@ -131,3 +133,29 @@ docker compose up -d --build api nginx
 ```
 
 These chat changes do not require a new database migration; existing chat/read migrations must already be applied.
+
+## HDC Data Center accounts
+
+Ticket reads the account list and verifies sign-in through HDC Data Center. In this mode, the Account page is read-only. Administrators create accounts, update identity and roles, change activation status, and reset passwords under **บัญชีผู้ใช้ → บัญชี HDC-Ticket** in Data Center.
+
+For services on the same Docker server, start Data Center on the `hdc-master-data` network and set the following in Ticket's existing `.env`. Use the actual server path to the dedicated Ticket service key. This key is distinct from the HTTPS private key in `D:\HDC-Certificates`.
+
+```dotenv
+HDC_DATA_CENTER_URL=http://hdc-data-center:8082
+HDC_TICKET_ACCOUNT_KEY_SOURCE=D:/Code/HDC-Data-Center/.secrets/hdc-ticket.key
+```
+
+Back up both databases and import existing Ticket accounts before switching the running API, following the [Data Center migration guide](https://github.com/anubis-098/HDC-Data-Center/blob/main/docs/ticket-accounts.md). The migration preserves account UUIDs and passwords. Prepare the new Ticket images and run the preflight while the existing API remains online.
+
+```sh
+docker compose build api nginx
+docker compose run --rm --no-deps -T api npm run it:check-data-center
+```
+
+The check must report `missing: 0` and at least one active Administrator. Once the Data Center HTTPS management page is reachable on the server, start the new Ticket API and web images.
+
+```sh
+docker compose up -d --no-build --no-deps --wait api nginx
+```
+
+Existing Ticket users will sign in again after switching. Ticket keeps its PostgreSQL account references for assignments and history.

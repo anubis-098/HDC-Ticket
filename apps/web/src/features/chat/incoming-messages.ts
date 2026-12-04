@@ -1,4 +1,4 @@
-﻿export type IncomingMessage = { id: string; createdAt: string };
+export type IncomingMessage = { id: string; createdAt: string };
 
 export class IncomingMessageTracker {
   private initialized = false;

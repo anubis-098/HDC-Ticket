@@ -7,6 +7,9 @@ import { createHash } from 'node:crypto';
 import { Prisma, TicketPriority } from '@prisma/client';
 import { PrismaService } from '../prisma/prisma.service';
 import { SubmissionLimiter } from './submission-limiter';
+import { M365MailService } from '../mail/m365-mail.service';
+import { helpdeskEmail } from '../mail/helpdesk-email';
+import { ItLiveService } from '../it/it-live.service';
 import {
   type TicketInput,
   uuidPattern,
@@ -18,6 +21,8 @@ export class PublicTicketsService {
   constructor(
     private readonly prisma: PrismaService,
     private readonly limiter: SubmissionLimiter,
+    private readonly mail: M365MailService,
+    private readonly live: ItLiveService,
   ) {}
 
   sites() {
@@ -180,7 +185,7 @@ export class PublicTicketsService {
           const managers = await tx.itUser.findMany({ where: { role: 'MANAGER', isActive: true, email: { equals: approverEmail, mode: 'insensitive' } }, take: 2 });
           const manager = managers.length === 1 ? managers[0] : null;
           if (input.approvalMethod !== 'EVIDENCE' && policy.approverId && manager?.id !== policy.approverId) throw new BadRequestException('กรุณาเลือกผู้อนุมัติที่กำหนดในหมวดหมู่');
-          approvalMethod = input.approvalMethod === 'EVIDENCE' || files.length ? 'EVIDENCE' : manager ? 'SYSTEM' : 'EVIDENCE';
+          approvalMethod = input.approvalMethod === 'EVIDENCE' || !manager ? 'EVIDENCE' : 'SYSTEM';
           if (approvalMethod === 'EVIDENCE' && !files.length) throw new BadRequestException('กรุณาแนบหลักฐานการยืนยันจากหัวหน้างาน');
           approverId = manager?.id ?? null;
           approvalStatus = approvalMethod === 'SYSTEM' ? 'PENDING' : 'EVIDENCE_PENDING';
@@ -253,6 +258,16 @@ export class PublicTicketsService {
           },
         });
       });
+      this.live.notify();
+      const details = { ticketNumber: ticket.ticketNumber, ticketTitle: ticket.title };
+      if (ticket.requesterEmail) {
+        const email = helpdeskEmail('receipt', { ...details, path: '/track' });
+        void this.mail.send(ticket.requesterEmail, email.subject, email.text, email.html);
+      }
+      if (ticket.approvalStatus === 'PENDING' && ticket.approverEmail) {
+        const email = helpdeskEmail('approval', { ...details, path: '/it/approvals' });
+        void this.mail.send(ticket.approverEmail, email.subject, email.text, email.html);
+      }
       return this.receipt(ticket, hash);
     } catch (error) {
       if (

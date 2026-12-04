@@ -17,7 +17,8 @@ export class ChatNotificationsService {
       ],
     };
     const guestWhere = { ticket: ticketWhere };
-    const [accountCount, guestCount, accounts, guests] = await Promise.all([
+    const receivesTicketNotifications = user.role === 'ADMIN' || user.role === 'SUPPORT';
+    const [accountCount, guestCount, accounts, guests, recentTickets, newTaskCount] = await Promise.all([
       this.db.itChatMessage.count({
         where: {
           ...incoming,
@@ -44,9 +45,21 @@ export class ChatNotificationsService {
             take: 20,
           })
         : Promise.resolve([]),
+      receivesTicketNotifications
+        ? this.db.ticket.findMany({
+            select: { id: true, createdAt: true },
+            orderBy: [{ createdAt: 'desc' }, { id: 'desc' }],
+            take: 20,
+          })
+        : Promise.resolve([]),
+      receivesTicketNotifications
+        ? this.db.ticket.count({ where: { status: 'NEW_TASK' } })
+        : Promise.resolve(0),
     ]);
     return {
       unreadCount: accountCount + guestCount,
+      recentTickets,
+      newTaskCount,
       recent: [...accounts, ...guests]
         .sort(
           (a, b) =>

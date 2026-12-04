@@ -10,6 +10,7 @@ export const router = createBrowserRouter([
     }),
     children: [
       { path: 'approvals', lazy: async () => ({ Component: (await import('@/pages/ItApprovalsPage')).default }) },
+      { path: 'settings', lazy: async () => ({ Component: (await import('@/pages/ItSettingsPage')).default }) },
       {
         path: 'accounts',
         lazy: async () => ({
@@ -38,6 +39,12 @@ export const router = createBrowserRouter([
         path: 'tickets',
         lazy: async () => ({
           Component: (await import('@/pages/ItTicketsPage')).default,
+        }),
+      },
+      {
+        path: 'state',
+        lazy: async () => ({
+          Component: (await import('@/pages/ItStatePage')).default,
         }),
       },
       {

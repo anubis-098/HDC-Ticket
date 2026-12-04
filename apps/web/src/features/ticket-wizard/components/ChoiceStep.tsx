@@ -1,3 +1,4 @@
+import { usePublicLanguage } from '@/app/public-language';
 import {
   Check,
   Building2,
@@ -37,25 +38,26 @@ export function ChoiceStep({
   onRetry,
   label,
 }: Props) {
+  const { t } = usePublicLanguage();
   if (loading)
     return (
       <div className="choices-loading" role="status">
-        <span className="loading-dot" /> กำลังโหลดข้อมูล…
+        <span className="loading-dot" /> {t("กำลังโหลดข้อมูล…", "Loading data…")}
       </div>
     );
   if (error)
     return (
       <div className="choice-error" role="alert">
-        <p>โหลดข้อมูลไม่สำเร็จ กรุณาตรวจสอบการเชื่อมต่อ</p>
+        <p>{t("โหลดข้อมูลไม่สำเร็จ กรุณาตรวจสอบการเชื่อมต่อ", "Could not load data. Check your connection.")}</p>
         <button type="button" onClick={onRetry}>
-          ลองอีกครั้ง
+          {t("ลองอีกครั้ง", "Try again")}
         </button>
       </div>
     );
   if (!options.length)
     return (
       <div className="info-panel" role="status">
-        ยังไม่มีรายการที่เปิดใช้งาน กรุณาติดต่อเจ้าหน้าที่ IT
+        {t("ยังไม่มีรายการที่เปิดใช้งาน กรุณาติดต่อเจ้าหน้าที่ IT", "No options are available. Please contact IT.")}
       </div>
     );
   return (

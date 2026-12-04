@@ -1,5 +1,5 @@
+import { usePublicLanguage } from '@/app/public-language';
 import { Pencil } from 'lucide-react';
-import { PriorityBadge } from '@/components/PriorityBadge';
 import { ReportContent } from '@/components/ReportContent';
 import type { TicketDraft } from '../types';
 
@@ -19,14 +19,15 @@ export function ReviewStep({
   };
   onEdit: (step: number) => void;
 }) {
+  const { t } = usePublicLanguage();
   const groups = [
     {
-      title: 'หน่วยงานของคุณ',
+      title: t('หน่วยงานของคุณ', "Your department"),
       step: 0,
       lines: [names.site, names.businessUnit, names.department],
     },
     {
-      title: 'ข้อมูลติดต่อ',
+      title: t('ข้อมูลติดต่อ', "Contact details"),
       step: 3,
       lines: [
         draft.employeeId,
@@ -35,9 +36,9 @@ export function ReviewStep({
         draft.requesterEmail,
       ],
     },
-    { title: 'ประเภทปัญหา', step: 4, lines: [names.category] },
+    { title: t('ประเภทปัญหา', "Issue category"), step: 4, lines: [names.category] },
     {
-      title: 'รายละเอียด',
+      title: t('รายละเอียด', "Details"),
       step: 5,
       lines: files.map((file) => `📎 ${file.name}`),
     },
@@ -50,9 +51,9 @@ export function ReviewStep({
           <span>IT HELPDESK / REQUEST FORM</span>
         </div>
         <span>
-          แบบฟอร์มแจ้งปัญหา
+          {t("แบบฟอร์มแจ้งปัญหา", "Ticket form")}
           <br />
-          ตรวจสอบข้อมูลก่อนส่ง
+          {t("ตรวจสอบข้อมูลก่อนส่ง", "Review your details")}
         </span>
       </header>
       <div className="review-grid">
@@ -63,25 +64,19 @@ export function ReviewStep({
               <button
                 type="button"
                 onClick={() => onEdit(group.step)}
-                aria-label={`แก้ไข${group.title}`}
+                aria-label={t(`แก้ไข${group.title}`, `Edit ${group.title}`)}
               >
-                <Pencil size={15} aria-hidden="true" /> แก้ไข
+                <Pencil size={15} aria-hidden="true" /> {t("แก้ไข", "Edit")}
               </button>
             </div>
             {group.step === 5 && <ReportContent text={draft.description} />}
             {group.lines.filter(Boolean).map((line, index) => (
               <p key={index}>{line}</p>
             ))}
-            {group.step === 5 && (
-              <p className="review-priority">
-                ลำดับความสำคัญ <PriorityBadge priority={draft.priority} />
-              </p>
-            )}
           </section>
         ))}
         <p className="privacy-note">
-          เมื่อกดส่ง ระบบจะบันทึกเรื่องแจ้งปัญหาและข้อมูลติดต่อ
-          เพื่อให้เจ้าหน้าที่ IT ติดต่อกลับ
+          {t("เมื่อกดส่ง ระบบจะบันทึกเรื่องแจ้งปัญหาและข้อมูลติดต่อ เพื่อให้เจ้าหน้าที่ IT ติดต่อกลับ", "Submitting records your issue and contact details so IT can follow up.")}
         </p>
       </div>
       <footer className="review-paper-footer">

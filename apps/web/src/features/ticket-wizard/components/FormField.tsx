@@ -1,3 +1,5 @@
+import { validationCopy } from '@/features/ticket-wizard/validation-copy';
+import { usePublicLanguage } from '@/app/public-language';
 import { useFormContext } from 'react-hook-form';
 import { useEffect, useRef } from 'react';
 import type { TicketDraft } from '../types';
@@ -24,12 +26,14 @@ export function FormField({
   type = 'text',
   placeholder,
 }: Props) {
+  const { t, language } = usePublicLanguage();
   const {
     register,
     clearErrors,
     formState: { errors },
   } = useFormContext<TicketDraft>();
-  const error = errors[name]?.message;
+  const message = errors[name]?.message;
+  const error = language === 'en' && message ? validationCopy[message] ?? message : message;
   const fieldRef = useRef<HTMLDivElement>(null);
   const fieldError = errors[name];
   useEffect(() => {
@@ -63,7 +67,7 @@ export function FormField({
   return (
     <div className="form-field" ref={fieldRef}>
       <label htmlFor={name}>
-        {label} {optional && <span>(ไม่จำเป็น)</span>}
+        {label} {optional && <span>{t("(ไม่จำเป็น)", "(optional)")}</span>}
       </label>
       {multiline ? (
         <textarea {...props} rows={5} />

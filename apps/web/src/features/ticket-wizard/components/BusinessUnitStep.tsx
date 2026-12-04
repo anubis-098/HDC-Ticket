@@ -1,8 +1,10 @@
+import { usePublicLanguage } from '@/app/public-language';
 import { ChoiceStep } from './ChoiceStep';
 import type { ComponentProps } from 'react';
 
 export function BusinessUnitStep(
   props: Omit<ComponentProps<typeof ChoiceStep>, 'label'>,
 ) {
-  return <ChoiceStep {...props} label="หน่วยงาน" />;
+  const { t } = usePublicLanguage();
+  return <ChoiceStep {...props} label={t("หน่วยงาน", "Business unit")} />;
 }

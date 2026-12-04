@@ -1,0 +1,47 @@
+import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
+import { fireEvent, render, screen } from '@testing-library/react';
+import { MemoryRouter } from 'react-router-dom';
+import { expect, it, vi } from 'vitest';
+import ItSettingsPage from './ItSettingsPage';
+import { readSound } from '@/features/chat/sound-preferences';
+
+const { request, previewSound } = vi.hoisted(() => ({ request: vi.fn(), previewSound: vi.fn() }));
+vi.mock('@/features/it/api', () => ({ request, me: vi.fn() }));
+vi.mock('@/features/chat/sound', () => ({ previewSound }));
+
+it('saves notification sounds separately and verifies the configured SMTP relay', async () => {
+  previewSound.mockResolvedValue(undefined);
+  request.mockImplementation(async (path: string) => path.endsWith('/verify')
+    ? { ok: true, code: 'CONNECTED' }
+    : path.endsWith('/test-email') ? { ok: true, code: 'ACCEPTED' }
+    : { active: false, configured: true, host: 'relay.example.com', port: 25, sender: 'helpdesk@example.com', allowedHosts: ['relay.example.com'], allowedPorts: [25] });
+  const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+  client.setQueryData(['it-me'], { user: { role: 'ADMIN' } });
+  try {
+    render(<QueryClientProvider client={client}><MemoryRouter><ItSettingsPage /></MemoryRouter></QueryClientProvider>);
+    fireEvent.change(screen.getByLabelText('Ticket ใหม่'), { target: { value: 'bell' } });
+    expect(readSound('ticket')).toBe('bell');
+    expect(readSound('chat')).toBe('classic');
+    fireEvent.click(screen.getByRole('button', { name: 'ลองฟังเสียงTicket ใหม่' }));
+    expect(previewSound).toHaveBeenCalledWith('bell');
+    fireEvent.change(await screen.findByLabelText('อีเมลผู้ส่ง'), { target: { value: 'alerts@example.com' } });
+    fireEvent.click(screen.getByRole('button', { name: 'บันทึกการตั้งค่า' }));
+    expect(await screen.findByText('บันทึกการตั้งค่า SMTP แล้ว')).toBeInTheDocument();
+    expect(request).toHaveBeenCalledWith('/settings/smtp', {
+      method: 'PUT',
+      body: JSON.stringify({ host: 'relay.example.com', port: 25, sender: 'alerts@example.com', active: false }),
+    });
+    fireEvent.click(await screen.findByRole('button', { name: 'ทดสอบการเชื่อมต่อ' }));
+    expect(await screen.findByRole('status')).toHaveTextContent('เชื่อมต่อ SMTP สำเร็จ');
+    expect(request).toHaveBeenCalledWith('/settings/smtp/verify', { method: 'POST', body: '{}' });
+    fireEvent.change(screen.getByLabelText('อีเมลผู้รับทดสอบ'), { target: { value: 'tester@example.com' } });
+    fireEvent.click(screen.getByRole('button', { name: 'ส่งอีเมลทดสอบ' }));
+    expect(await screen.findByText(/SMTP relay รับอีเมลทดสอบแล้ว/)).toBeInTheDocument();
+    expect(request).toHaveBeenCalledWith('/settings/smtp/test-email', {
+      method: 'POST', body: JSON.stringify({ recipient: 'tester@example.com', audience: 'it' }),
+    });
+  } finally {
+    localStorage.removeItem('helpdesk-sound-ticket');
+    client.clear();
+  }
+});

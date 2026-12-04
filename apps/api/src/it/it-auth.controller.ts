@@ -1,3 +1,4 @@
+import { centrallyManaged } from './data-center-accounts';
 import { Body, Controller, Get, Header, HttpCode, Post, Req, Res } from '@nestjs/common';
 import type { IncomingMessage, ServerResponse } from 'node:http';
 import { ItAuthService } from './it-auth.service';
@@ -15,14 +16,14 @@ export class ItAuthController {
     const client = typeof request.headers['x-real-ip'] === 'string' ? request.headers['x-real-ip'] : request.socket.remoteAddress ?? 'unknown';
     const { token, user } = await this.auth.login(body, client);
     response.setHeader('Set-Cookie', this.auth.cookie(token));
-    return { user };
+    return { user, centrallyManaged: centrallyManaged() };
   }
 
   @Get('me')
   @Header('Cache-Control', 'no-store')
   async me(@Req() request: IncomingMessage) {
     const { user } = await this.auth.requireUser(request);
-    return { user };
+    return { user, centrallyManaged: centrallyManaged() };
   }
 
   @Post('logout')

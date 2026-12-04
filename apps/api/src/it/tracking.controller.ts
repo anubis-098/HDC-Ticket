@@ -184,6 +184,7 @@ export class TrackingController {
       pendingReason: ticket.pendingReason,
       resolution: ticket.resolution,
       categoryPath: ticket.categoryPath,
+      categorySegments: ticket.categorySegments,
       history: ticket.events
         .filter((event) => ['GUEST_SUBMITTED', 'NEW_TASK', 'ASSIGNED', 'IN_PROGRESS', 'PENDING', 'SUCCESS', 'CLOSED'].includes(event.eventType))
         .map((event) => ({
@@ -219,6 +220,22 @@ export class TrackingController {
       lastSeenAt: { gt: new Date(Date.now() - 90000) },
     } });
     return { staffOnline: staff, guestsOnline: this.live.guestCount(ticketId) };
+  }
+
+  @Get('tickets/:ticketId/events')
+  async events(
+    @Param('departmentId') departmentId: string,
+    @Param('ticketId') ticketId: string,
+    @Res() response: ServerResponse,
+  ) {
+    await this.room(departmentId, ticketId);
+    if (response.destroyed) return;
+    response.writeHead(200, {
+      'Content-Type': 'text/event-stream; charset=utf-8',
+      'Cache-Control': 'no-cache, no-transform',
+      'X-Accel-Buffering': 'no',
+    });
+    this.live.subscribe('guest', `@tracking:${ticketId}`, response);
   }
 
   @Get('tickets/:ticketId/messages')

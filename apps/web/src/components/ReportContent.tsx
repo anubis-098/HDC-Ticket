@@ -1,8 +1,10 @@
-import { useEffect, useRef, useState } from 'react';
+import { usePublicLanguage } from '@/app/public-language';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 import { X, ZoomIn, ZoomOut } from 'lucide-react';
 
 export function ImagePreview({ src, alt }: { src: string; alt: string }) {
+  const { t } = usePublicLanguage();
   const [open, setOpen] = useState(false);
   const [zoom, setZoom] = useState(false);
   const dialog = useRef<HTMLDialogElement>(null);
@@ -19,7 +21,7 @@ export function ImagePreview({ src, alt }: { src: string; alt: string }) {
           setZoom(false);
           setOpen(true);
         }}
-        aria-label={`เปิดรูป ${alt}`}
+        aria-label={t(`เปิดรูป ${alt}`, `Open image: ${alt}`)}
       >
         <img src={src} alt={alt} loading="lazy" referrerPolicy="no-referrer" />
       </button>
@@ -37,14 +39,14 @@ export function ImagePreview({ src, alt }: { src: string; alt: string }) {
               <span>{alt}</span>
               <button
                 type="button"
-                aria-label={zoom ? 'ย่อรูป' : 'ขยายรูป'}
+                aria-label={zoom ? t('ย่อรูป', "Zoom out") : t('ขยายรูป', "Zoom in")}
                 onClick={() => setZoom(!zoom)}
               >
                 {zoom ? <ZoomOut /> : <ZoomIn />}
               </button>
               <button
                 type="button"
-                aria-label="ปิดรูป"
+                aria-label={t("ปิดรูป", "Close image")}
                 onClick={() => setOpen(false)}
               >
                 <X />
@@ -66,17 +68,19 @@ export function ImagePreview({ src, alt }: { src: string; alt: string }) {
 }
 
 export function AttachmentPreview({ file }: { file: File }) {
-  const [url, setUrl] = useState('');
-  useEffect(() => {
+  const [preview, setPreview] = useState<{ file: File; url: string }>();
+  const attach = useCallback((node: HTMLDivElement | null) => {
+    if (!node) return;
     const value = URL.createObjectURL(file);
-    setUrl(value);
+    setPreview({ file, url: value });
     return () => URL.revokeObjectURL(value);
   }, [file]);
-  return url ? <ImagePreview src={url} alt={file.name} /> : null;
+  return <div ref={attach}>{preview?.file === file && <ImagePreview src={preview.url} alt={file.name} />}</div>;
 }
 
 // Deliberately limited formatting; all content is rendered as React text, never HTML.
 export function ReportContent({ text }: { text: string }) {
+  const { t } = usePublicLanguage();
   const parts = text.split(
     /(!\[[^\]\n]*\]\(https:\/\/[^\s)]+\)|\*\*[^*\n]+\*\*|\*[^*\n]+\*|==[^=\n]+==)/g,
   );
@@ -89,7 +93,7 @@ export function ReportContent({ text }: { text: string }) {
             <ImagePreview
               key={index}
               src={image[2]}
-              alt={image[1] || 'รูปประกอบปัญหา'}
+              alt={image[1] || t('รูปประกอบปัญหา', "Issue image")}
             />
           );
         if (part.startsWith('**') && part.endsWith('**'))

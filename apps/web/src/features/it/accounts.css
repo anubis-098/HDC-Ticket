@@ -649,3 +649,6 @@
 .it-ticket-attachments a { display: inline-flex; align-items: center; gap: 6px; min-width: 0; max-width: 100%; padding: 7px 9px; border: 1px solid #dce8f1; border-radius: 7px; background: #f7fbff; color: #0875ad; font-size: 12px; text-decoration: none; }
 .it-ticket-attachments a span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .it-ticket-attachments a small { color: #8193a3; white-space: nowrap; }
+.account-email-notifications { display: inline-flex; align-items: center; gap: .45rem; white-space: nowrap; }
+.account-email-notifications input { inline-size: 1rem; block-size: 1rem; accent-color: var(--primary); }
+.account-email-notifications input:focus-visible { outline: 2px solid var(--primary); outline-offset: 2px; }

@@ -2,7 +2,7 @@ import { useEffect, useRef, useState, type PointerEvent } from 'react';
 import { Button } from '@/components/ui/button';
 
 type CropDialogProps = {
-  file: File | null;
+  file: File;
   aspect: number;
   title: string;
   onCancel: () => void;
@@ -10,7 +10,6 @@ type CropDialogProps = {
 };
 
 export default function ImageCropDialog({ file, aspect, title, onCancel, onComplete }: CropDialogProps) {
-  const [source, setSource] = useState('');
   const [zoom, setZoom] = useState(1);
   const [position, setPosition] = useState({ x: 0, y: 0 });
   const [imageSize, setImageSize] = useState({ width: 0, height: 0 });
@@ -21,17 +20,18 @@ export default function ImageCropDialog({ file, aspect, title, onCancel, onCompl
   const drag = useRef<{ x: number; y: number; positionX: number; positionY: number } | null>(null);
 
   useEffect(() => {
-    if (!file) return;
+    const preview = image.current;
+    if (!preview) return;
     const url = URL.createObjectURL(file);
-    setSource(url);
-    setZoom(1);
-    setPosition({ x: 0, y: 0 });
-    setImageSize({ width: 0, height: 0 });
-    return () => URL.revokeObjectURL(url);
+    preview.src = url;
+    return () => {
+      preview.removeAttribute('src');
+      URL.revokeObjectURL(url);
+    };
   }, [file]);
 
   useEffect(() => {
-    if (!file || !source || !stage.current || !dialog.current) return;
+    if (!stage.current || !dialog.current) return;
     const modal = dialog.current;
     if (!modal.open) modal.showModal();
     const observer = new ResizeObserver(([entry]) => {
@@ -39,9 +39,7 @@ export default function ImageCropDialog({ file, aspect, title, onCancel, onCompl
     });
     observer.observe(stage.current);
     return () => observer.disconnect();
-  }, [file, source]);
-
-  if (!file || !source) return null;
+  }, []);
 
   const baseScale = imageSize.width && imageSize.height && stageSize.width && stageSize.height
     ? Math.max(stageSize.width / imageSize.width, stageSize.height / imageSize.height)
@@ -77,7 +75,7 @@ export default function ImageCropDialog({ file, aspect, title, onCancel, onCompl
     const context = canvas.getContext('2d');
     if (!context) return;
     context.drawImage(img, sourceX, sourceY, sourceWidth, sourceHeight, 0, 0, canvas.width, canvas.height);
-    const filename = (file as File).name.replace(/\.[^.]+$/, '');
+    const filename = file.name.replace(/\.[^.]+$/, '');
     canvas.toBlob((blob) => {
       if (blob) onComplete(new File([blob], `${filename}-cropped.jpg`, { type: 'image/jpeg' }));
     }, 'image/jpeg', 0.9);
@@ -101,7 +99,6 @@ export default function ImageCropDialog({ file, aspect, title, onCancel, onCompl
         >
           <img
             ref={image}
-            src={source}
             alt="ตัวอย่างพื้นที่ภาพที่จะบันทึก"
             draggable={false}
             onLoad={(event) => setImageSize({ width: event.currentTarget.naturalWidth, height: event.currentTarget.naturalHeight })}

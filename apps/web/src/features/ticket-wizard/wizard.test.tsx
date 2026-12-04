@@ -91,7 +91,7 @@ async function choose(name: string) {
   fireEvent.click(await screen.findByRole('button', { name }));
   fireEvent.click(screen.getByRole('button', { name: 'ถัดไป' }));
 }
-async function reachReview(priority?: 'HIGH' | 'LOW') {
+async function reachReview() {
   await choose('CDC');
   await choose('CDC Fresh Food');
   await choose('Inventory Fresh');
@@ -109,17 +109,13 @@ async function reachReview(priority?: 'HIGH' | 'LOW') {
   fireEvent.change(screen.getByLabelText('ปัญหาที่พบ:'), {
     target: { value: 'เปิดเครื่องแล้วหน้าจอไม่แสดงผล' },
   });
-  if (priority)
-    fireEvent.change(screen.getByLabelText('ลำดับความสำคัญของเคส'), {
-      target: { value: priority },
-    });
   fireEvent.click(screen.getByRole('button', { name: 'ถัดไป' }));
 }
 
 describe('employee wizard', () => {
   it('preserves formatting, files and progress when returning from review', async () => {
     setup();
-    await reachReview('HIGH');
+    await reachReview();
     fireEvent.click(screen.getByRole('button', { name: 'แก้ไขรายละเอียด' }));
     const input = screen.getByLabelText('ปัญหาที่พบ:') as HTMLTextAreaElement;
     input.setSelectionRange(0, input.value.length);
@@ -136,7 +132,7 @@ describe('employee wizard', () => {
     expect(screen.getByLabelText('ชื่อ–นามสกุล')).toHaveValue('ผู้ทดสอบ');
     fireEvent.click(screen.getByRole('button', { name: 'กลับไปขั้นตอนที่ 6: รายละเอียด' }));
     expect(screen.getByLabelText('ปัญหาที่พบ:')).toHaveValue('**เปิดเครื่องแล้วหน้าจอไม่แสดงผล**');
-    expect(screen.getByLabelText('ลำดับความสำคัญของเคส')).toHaveValue('HIGH');
+    expect(screen.queryByLabelText('ลำดับความสำคัญของเคส')).not.toBeInTheDocument();
     expect(screen.getByText('file-5.txt')).toBeInTheDocument();
   });
   it('requires a final topic and shows its full path in details', async () => {
@@ -171,15 +167,15 @@ describe('employee wizard', () => {
       ),
     ).toBeInTheDocument();
   });
-  it('shows the selected priority in review and sends it with the ticket', async () => {
+  it('submits a ticket without a priority field', async () => {
     const submissions = setup();
-    await reachReview('HIGH');
-    expect(screen.getByText('High')).toBeInTheDocument();
+    await reachReview();
+    expect(screen.queryByText('ลำดับความสำคัญ')).not.toBeInTheDocument();
     fireEvent.click(screen.getByRole('button', { name: 'ส่งเรื่องแจ้งปัญหา' }));
     expect(screen.getByText('กำลังส่งเรื่องให้ทีม IT…')).toBeInTheDocument();
     expect(screen.queryByText('แจ้งปัญหาสำเร็จ')).not.toBeInTheDocument();
     await screen.findByText('แจ้งปัญหาสำเร็จ', {}, { timeout: 3000 });
-    expect(JSON.parse(submissions[0].body as string).priority).toBe('HIGH');
+    expect(JSON.parse(submissions[0].body as string)).not.toHaveProperty('priority');
   });
   it('uploads a file with the report and omits the removed title and location fields', async () => {
     const submissions = setup();
@@ -188,7 +184,7 @@ describe('employee wizard', () => {
     expect(screen.queryByLabelText('บอกปัญหาสั้น ๆ')).not.toBeInTheDocument();
     expect(screen.queryByLabelText('จุดที่ต้องการให้เข้าช่วยเหลือ')).not.toBeInTheDocument();
     const file = new File(['evidence'], 'evidence.txt', { type: 'text/plain' });
-    fireEvent.change(screen.getByLabelText('แนบรูปหรือไฟล์ ไม่เกิน 20 MB ต่อไฟล์ · สูงสุด 6 ไฟล์'), { target: { files: [file] } });
+    fireEvent.change(screen.getByLabelText(/แนบรูปหรือไฟล์/), { target: { files: [file] } });
     fireEvent.click(screen.getByRole('button', { name: 'ถัดไป' }));
     expect(screen.getByText('📎 evidence.txt')).toBeInTheDocument();
     fireEvent.click(screen.getByRole('button', { name: 'ส่งเรื่องแจ้งปัญหา' }));
@@ -309,7 +305,6 @@ describe('employee wizard', () => {
     expect(JSON.parse(submissions[0].body as string)).toMatchObject({
       departmentId: id(4),
       requesterEmail: '',
-      priority: 'MEDIUM',
     });
   });
   it('submits on HTTP LAN without randomUUID and retries with the same valid key', async () => {

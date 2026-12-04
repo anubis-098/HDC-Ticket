@@ -5,6 +5,7 @@ import {
   LabelList,
   PolarAngleAxis,
   PolarGrid,
+  PolarRadiusAxis,
   Radar,
   RadarChart,
   ResponsiveContainer,
@@ -13,9 +14,10 @@ import {
   YAxis,
 } from 'recharts';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
+import { departmentRadarColor, departmentRadarData, type DepartmentRadarEntry } from './department-radar-data';
 
 type Props = {
-  departments: { name: string; count: number; percent: number; unit: string }[];
+  departments: DepartmentRadarEntry[];
   categories: { name: string; count: number }[];
   loading: boolean;
 };
@@ -29,25 +31,33 @@ const tooltipStyle = {
 };
 
 export function DashboardBreakdownCharts({ departments, categories, loading }: Props) {
+  const { axes, maximum } = departmentRadarData(departments);
   return (
     <div className="it-breakdown-grid">
       <Card className="it-breakdown-card">
         <CardHeader className="it-breakdown-head">
-          <div><CardTitle>สัดส่วนตามแผนก</CardTitle><p>เปอร์เซ็นต์ของงานทั้งหมด · เส้นแสดงสัดส่วนงาน</p></div>
+          <div><CardTitle>สัดส่วนตามแผนก</CardTitle><p>6 แผนกที่มี Ticket สูงสุด · % ของ Ticket ทั้งหมด</p></div>
         </CardHeader>
         <CardContent className="it-breakdown-content">
-          {loading ? <div className="it-breakdown-empty">กำลังโหลดข้อมูล…</div> : departments.length ? (
+          {loading ? <div className="it-breakdown-empty">กำลังโหลดข้อมูล…</div> : (
             <div className="it-breakdown-radar">
               <ResponsiveContainer width="100%" height={270}>
-                <RadarChart data={departments} outerRadius="68%" margin={{ top: 12, right: 20, bottom: 8, left: 20 }}>
-                  <PolarGrid stroke="#e7edf3" />
-                  <PolarAngleAxis dataKey="name" tick={{ fill: '#647487', fontSize: 11 }} />
-                  <Tooltip formatter={(value, _name, item) => [`${Number(value).toLocaleString('th-TH')}% · ${item.payload.count} งาน`, 'สัดส่วน']} labelFormatter={(_label, payload) => payload?.[0]?.payload?.unit || ''} contentStyle={tooltipStyle} />
-                  <Radar name="สัดส่วนงาน" dataKey="percent" stroke="#c8102e" strokeWidth={2.5} fill="none" isAnimationActive />
+                <RadarChart data={axes} outerRadius="65%" margin={{ top: 12, right: 20, bottom: 8, left: 20 }}>
+                  <PolarGrid stroke="#dce7f2" />
+                  <PolarAngleAxis dataKey="name" tick={{ fill: '#49647d', fontSize: 11 }}
+                    tickFormatter={(name: string) => name.length > 20 ? name.slice(0, 19) + '...' : name} />
+                  <PolarRadiusAxis domain={[0, maximum]} tickCount={5} tick={false} axisLine={false} />
+                  <Tooltip formatter={(value, _name, item) => [
+                    item.payload.count ? Number(value).toLocaleString('th-TH', { maximumFractionDigits: 1 }) + '%' : '-',
+                    item.payload.count ? item.payload.count + ' Tickets' : 'Tickets',
+                  ]} contentStyle={tooltipStyle} />
+                  <Radar dataKey="percent" stroke={departmentRadarColor} strokeWidth={2.5}
+                    fill={departmentRadarColor} fillOpacity={0.15}
+                    dot={departments.length > 0} isAnimationActive={false} />
                 </RadarChart>
               </ResponsiveContainer>
             </div>
-          ) : <div className="it-breakdown-empty">ยังไม่มีข้อมูลงาน</div>}
+          )}
         </CardContent>
       </Card>
       <Card className="it-breakdown-card">
