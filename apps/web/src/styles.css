@@ -141,6 +141,16 @@
 .it-status-badge.status-pending { border-color: #f6dda5; background: #fff7e4; color: #956100; }
 .it-status-badge.status-success { border-color: #b8ecd3; background: #e8f8ef; color: #187755; }
 .it-status-badge.status-closed { border-color: #d9e0e8; background: #f1f3f6; color: #657286; }
+:is(.it-shell, .tracking-table) tr.ticket-list-row[data-status='CLOSED'] {
+  background: repeating-linear-gradient(135deg, transparent 0 6px, #dce1e680 6px 10px) #ebedf0;
+}
+:is(.it-shell, .tracking-table) tr.ticket-list-row[data-status='CLOSED']:hover { background-color: #e5e8ec; }
+.tracking-status-cell .it-status-badge.status-closed {
+  border-color: #a9c5ef;
+  background: #e1edff;
+  color: #2c5282;
+  box-shadow: 0 2px 5px #24344819;
+}
 .priority-badge { display: inline-flex; align-items: center; width: fit-content; min-height: 24px; padding: 2px 9px; border: 1px solid transparent; border-radius: 999px; font-size: 12px; font-weight: 700; line-height: 1.2; white-space: nowrap; }
 .it-ticket-unread > td:first-child {
   background-image: radial-gradient(ellipse 230px 65px at bottom left, rgb(220 45 60 / 25%), transparent 100%);
@@ -1198,6 +1208,10 @@ body {
 .category-breadcrumb button:hover { background: #eaf4ff; }
 .category-choice { min-height: 82px; }
 .category-choice .choice-check { margin-left: auto; }
+.category-choice[data-popularity='1']:not(.is-selected) { background: #d1e9ff; border-color: #9dc9ef; color: #123b63; }
+.category-choice[data-popularity='2']:not(.is-selected) { background: #e1f0ff; border-color: #b4d7f6; color: #173f65; }
+.category-choice[data-popularity='3']:not(.is-selected) { background: #f0f7ff; border-color: #c9e1f7; color: #244866; }
+.category-choice[data-popularity]:not(.is-selected) :is(.choice-icon, .choice-check) { color: #32628c; }
 .problem-category-summary { display: grid; gap: 5px; border: 1px solid #d7e8f4; border-radius: 11px; padding: 12px 15px; background: #f3f9fe; }
 .problem-category-summary span { color: #6b7f93; font-size: 12px; }
 .problem-category-summary strong { color: #174b73; font-size: 14px; font-weight: 600; }

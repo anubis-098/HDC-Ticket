@@ -21,8 +21,10 @@ const options = {
       key: 'hardware',
       parentId: null,
       sortOrder: 0,
+      ticketCount: 31,
     },
-    { id: id(6), name: 'อื่น ๆ', key: 'misc', parentId: null, sortOrder: 1 },
+    { id: id(6), name: 'อื่น ๆ', key: 'misc', parentId: null, sortOrder: 1, ticketCount: 3 },
+    { id: id(9), name: 'ระบบเครือข่าย', key: 'test-network', parentId: null, sortOrder: 2, ticketCount: 15 },
     {
       id: id(7),
       name: 'คอมพิวเตอร์ / แลปท็อป',
@@ -150,6 +152,9 @@ describe('employee wizard', () => {
       target: { value: '1234' },
     });
     fireEvent.click(screen.getByRole('button', { name: 'ถัดไป' }));
+    expect(screen.getByRole('button', { name: 'อุปกรณ์ IT Hardware & Device' })).toHaveAttribute('data-popularity', '1');
+    expect(screen.getByRole('button', { name: 'ระบบเครือข่าย' })).toHaveAttribute('data-popularity', '2');
+    expect(screen.getByRole('button', { name: 'อื่น ๆ' })).toHaveAttribute('data-popularity', '3');
     fireEvent.click(
       screen.getByRole('button', { name: 'อุปกรณ์ IT Hardware & Device' }),
     );

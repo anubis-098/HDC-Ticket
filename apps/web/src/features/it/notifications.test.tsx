@@ -1,4 +1,4 @@
-import { act, render, screen, waitFor } from '@testing-library/react';
+import { act, fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { createMemoryRouter, RouterProvider } from 'react-router-dom';
 import { afterEach, describe, expect, it, vi } from 'vitest';
@@ -34,7 +34,7 @@ describe('IT notifications across routes', () => {
       unreadCount: 0,
       newTaskCount: 0,
       recent: [] as { id: string; createdAt: string }[],
-      recentTickets: [{ id: 'existing-ticket', createdAt: '2026-10-28T09:00:00Z' }],
+      recentTickets: [{ id: 'existing-ticket', createdAt: '2026-10-28T09:00:00Z', ticketNumber: 'CJL-001', title: 'Existing ticket' }],
     };
     vi.mocked(request).mockImplementation(async (path) =>
       (path === '/approvals' ? [] : summary) as never,
@@ -75,6 +75,7 @@ describe('IT notifications across routes', () => {
     await screen.findByText('Dashboard content');
     await waitFor(() => expect(client.getQueryData(['it', 'notifications', 'admin'])).toEqual(summary));
     expect(playChatSound).not.toHaveBeenCalled();
+    expect(screen.queryByRole('region', { name: 'แจ้งเตือน Ticket ใหม่' })).not.toBeInTheDocument();
     await act(async () => {
       await router.navigate('/it/profile');
     });
@@ -92,12 +93,17 @@ describe('IT notifications across routes', () => {
     summary = {
       ...summary,
       newTaskCount: 1,
-      recentTickets: [{ id: 'new-ticket', createdAt: '2026-10-28T13:00:00Z' }, ...summary.recentTickets],
+      recentTickets: [{ id: 'new-ticket', createdAt: '2026-10-28T13:00:00Z', ticketNumber: 'CJL-002', title: 'Printer offline' }, ...summary.recentTickets],
     };
     act(() => Stream.instance.handlers.get('notification')?.());
     await waitFor(() => expect(playChatSound).toHaveBeenCalledTimes(2));
     expect(await screen.findByLabelText('งานใหม่ 1 รายการ')).toHaveTextContent('งานใหม่ 1');
-    expect(screen.getByText('มี Ticket ใหม่ในเมนู Task')).toBeInTheDocument();
+    const popup = await screen.findByRole('region', { name: 'แจ้งเตือน Ticket ใหม่' });
+    expect(popup).toHaveTextContent('CJL-002');
+    expect(popup).toHaveTextContent('Printer offline');
+    fireEvent.click(screen.getByRole('button', { name: 'รับทราบ' }));
+    expect(popup.parentElement).toHaveAttribute('data-closing', 'true');
+    await waitFor(() => expect(popup).not.toBeInTheDocument());
     expect(screen.getByLabelText('ข้อความที่ยังไม่อ่าน 5 ข้อความ')).toHaveTextContent('5');
     summary = { ...summary, unreadCount: 0 };
     act(() => Stream.instance.handlers.get('notification')?.());
@@ -112,8 +118,15 @@ describe('IT notifications across routes', () => {
     act(() => Stream.instance.handlers.get('notification')?.());
     await waitFor(() => expect(screen.queryByLabelText('งานใหม่ 1 รายการ')).not.toBeInTheDocument());
     expect(playChatSound).toHaveBeenCalledTimes(2);
+    summary = {
+      ...summary,
+      recentTickets: [{ id: 'another-ticket', createdAt: '2026-10-28T14:00:00Z', ticketNumber: 'CJL-003', title: 'Monitor offline' }, ...summary.recentTickets],
+    };
+    act(() => Stream.instance.handlers.get('notification')?.());
+    expect(await screen.findByRole('region', { name: 'แจ้งเตือน Ticket ใหม่' })).toHaveTextContent('CJL-003');
+    await waitFor(() => expect(screen.queryByRole('region', { name: 'แจ้งเตือน Ticket ใหม่' })).not.toBeInTheDocument(), { timeout: 6500 });
     view.unmount();
     expect(Stream.instance.close).toHaveBeenCalled();
     client.clear();
-  });
+  }, 15_000);
 });

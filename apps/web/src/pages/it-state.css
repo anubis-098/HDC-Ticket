@@ -42,15 +42,17 @@
   --site-accent: #2369b0;
   --site-ink: #19477a;
   --site-soft: #edf5ff;
+  --site-border: #d6e6f9;
   min-width: 0;
   overflow: hidden;
-  border-color: #dde6f0;
+  border-color: var(--site-border);
   box-shadow: 0 6px 20px #152e4710;
 }
-.it-state-card[data-site='HDC'] {
-  --site-accent: #117a70;
-  --site-ink: #115f57;
-  --site-soft: #eaf8f5;
+.it-state-card[data-site='CDC'] {
+  --site-accent: #cf6577;
+  --site-ink: #8c2e43;
+  --site-soft: #fff0f2;
+  --site-border: #f4d4dc;
 }
 .it-state-heading {
   display: flex;
@@ -60,7 +62,7 @@
   align-items: center;
   gap: .6rem;
   padding: 1rem 1.2rem;
-  border-bottom: 1px solid #e6edf5;
+  border-bottom: 1px solid var(--site-border);
   background: var(--site-soft);
   color: var(--site-ink);
 }

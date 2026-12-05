@@ -2,7 +2,8 @@ import { TicketReactions, useTicketReactions } from '@/features/tracking/TicketR
 import { useUserSession } from '@/features/tracking/user-api';
 import { localizedCategory } from '@/lib/category-label';
 import { usePublicLanguage } from '@/app/public-language';
-import { useState, type CSSProperties, type FormEvent, type FocusEvent, type MouseEvent } from 'react';
+import { useLayoutEffect, useRef, useState, type CSSProperties, type FormEvent, type FocusEvent, type MouseEvent, type RefObject } from 'react';
+import { createPortal } from 'react-dom';
 import { useQueries, useQuery } from '@tanstack/react-query';
 import {
   Link,
@@ -28,7 +29,7 @@ import { Button } from '@/components/ui/button';
 import { StatusBadge } from '@/features/it/StatusBadge';
 import { TicketTimeline } from '@/components/TicketTimeline';
 import { ReportContent, ImagePreview } from '@/components/ReportContent';
-import { statusItems } from '@/features/it/types';
+import { statusItems, type ItUser, type TicketReaction } from '@/features/it/types';
 import { DepartmentPicker } from '@/features/tracking/DepartmentPicker';
 import { TrackingChat } from '@/features/tracking/TrackingChat';
 import {
@@ -108,6 +109,101 @@ function TrackingAssignee({
       <span className="tracking-profile-presence"><i className={`presence-dot presence-${assignee.presence ?? 'OFFLINE'}`} />{assignee.presence ?? 'OFFLINE'}</span>
     </span>
   </span>;
+}
+
+function TrackingTicketActivity({ anchor, unread, showMessage, showStatus }: {
+  anchor: RefObject<HTMLSpanElement | null>;
+  unread: boolean;
+  showMessage: boolean;
+  showStatus: boolean;
+}) {
+  const { t } = usePublicLanguage();
+  const [position, setPosition] = useState<{ left: number; top: number; side: 'left' | 'below' }>();
+
+  useLayoutEffect(() => {
+    const element = anchor.current;
+    const section = element?.closest('.tracking-status-section');
+    if (!element || !section) return;
+    let frame = 0;
+    function update() {
+      if (!element || !section) return;
+      const bounds = element.getBoundingClientRect();
+      const edge = section.getBoundingClientRect().left;
+      const next = edge >= 112
+        ? { left: edge - 8, top: bounds.top + bounds.height / 2, side: 'left' as const }
+        : { left: Math.max(8, edge), top: bounds.bottom + 3, side: 'below' as const };
+      setPosition((previous) => previous?.left === next.left && previous.top === next.top && previous.side === next.side ? previous : next);
+    }
+    function queueUpdate() {
+      window.cancelAnimationFrame(frame);
+      frame = window.requestAnimationFrame(update);
+    }
+    update();
+    const observer = typeof ResizeObserver === 'undefined' ? null : new ResizeObserver(queueUpdate);
+    observer?.observe(section);
+    observer?.observe(element);
+    if (section.parentElement) observer?.observe(section.parentElement);
+    window.addEventListener('scroll', queueUpdate, true);
+    window.addEventListener('resize', queueUpdate);
+    return () => {
+      observer?.disconnect();
+      window.cancelAnimationFrame(frame);
+      window.removeEventListener('scroll', queueUpdate, true);
+      window.removeEventListener('resize', queueUpdate);
+    };
+  }, [anchor]);
+
+  return createPortal(
+    <span className="tracking-ticket-activity" data-visible={Boolean(position) && unread}
+      data-side={position?.side} style={position && { left: position.left, top: position.top }} aria-hidden={!unread}>
+      {showMessage && <span><MessageCircle size={12} aria-hidden="true" />{t('ข้อความใหม่', 'New Message')}</span>}
+      {showStatus && <span><Bell size={12} aria-hidden="true" />{t('อัปเดตสถานะ', 'Status Update')}</span>}
+    </span>,
+    document.body,
+  );
+}
+
+function TrackingTicketRow({ ticket, departmentId, user, reactions }: {
+  ticket: TrackingTicket;
+  departmentId: string;
+  user?: ItUser;
+  reactions?: TicketReaction[];
+}) {
+  const { t, locale } = usePublicLanguage();
+  const anchor = useRef<HTMLSpanElement>(null);
+  const [dismissed, setDismissed] = useState<{ status?: string; message?: string }>();
+  const statusUnread = ticket.statusUpdatedAt !== dismissed?.status && trackingTicketIsUnread(departmentId, ticket, 'status');
+  const messageUnread = ticket.messageActivityAt !== dismissed?.message && trackingTicketIsUnread(departmentId, ticket, 'message');
+  const unread = statusUnread || messageUnread;
+  const showStatus = unread ? statusUnread : Boolean(dismissed?.status && dismissed.status === ticket.statusUpdatedAt);
+  const showMessage = unread ? messageUnread : Boolean(dismissed?.message && dismissed.message === ticket.messageActivityAt);
+  const href = `/track/${departmentId}/${ticket.id}`;
+
+  function dismissActivity() {
+    if (!unread) return;
+    markTrackingTicketSeen(departmentId, ticket);
+    setDismissed((previous) => ({
+      status: statusUnread ? ticket.statusUpdatedAt ?? undefined : previous?.status,
+      message: messageUnread ? ticket.messageActivityAt ?? undefined : previous?.message,
+    }));
+  }
+
+  return (
+    <tr className="ticket-list-row" data-status={ticket.status} data-unread={unread}>
+      <td>
+        <span className="tracking-ticket-anchor" ref={anchor}>
+          <Link to={href} onMouseEnter={dismissActivity} onFocus={dismissActivity} onClick={dismissActivity}>{ticket.ticketNumber}</Link>
+        </span>
+        {(showStatus || showMessage) && <TrackingTicketActivity anchor={anchor} unread={unread} showStatus={showStatus} showMessage={showMessage} />}
+        {user && <TicketReactions ticketId={ticket.id} user={user} reactions={reactions} />}
+      </td>
+      <td className="tracking-table-title"><Link to={href} onClick={dismissActivity}>{ticket.title}</Link></td>
+      <td className="tracking-requester" title={ticket.requesterName}>{ticket.requesterName}</td>
+      <td>{ticket.assignee ? <TrackingAssignee departmentId={departmentId} assignee={ticket.assignee} /> : t('รอรับงาน', 'Unassigned')}</td>
+      <td className="tracking-status-cell"><Status status={ticket.status} /></td>
+      <td><time>{date(ticket.createdAt, locale)}</time></td>
+    </tr>
+  );
 }
 
 function TaskList({ departmentId }: { departmentId: string }) {
@@ -194,7 +290,19 @@ function TaskList({ departmentId }: { departmentId: string }) {
           const page = pages[item.key] ?? 1;
           return <section className="tracking-status-section" key={item.key}>
             <header><h2>{item.key ? <Status status={item.key} /> : t('ล่าสุด · เรียงตามวันที่แจ้ง', "Latest · sorted by submission date")}</h2><small>{query.data?.total ?? (query.isPending ? '…' : 0)} {t("งาน", "tickets")}</small></header>
-{query.isPending ? <p className="tracking-group-empty">{t("กำลังโหลด…", "Loading…")}</p> : query.isError ? <p className="tracking-group-empty" role="alert">{language === 'en' ? 'Could not load tickets.' : query.error.message} <button onClick={() => void query.refetch()}>{t("ลองอีกครั้ง", "Try again")}</button></p> : query.data.items.length ? <div className="tracking-table-wrap"><table className="tracking-table"><thead><tr><th>Ticket</th><th>{t("หัวข้อ", "Subject")}</th><th>{t("ผู้แจ้ง", "Requester")}</th><th>{t("ผู้รับผิดชอบ IT", "IT assignee")}</th><th>{t("สถานะ", "Status")}</th><th>{t("วันที่แจ้ง", "Submitted on")}</th></tr></thead><tbody>{query.data.items.map((ticket) => <tr key={ticket.id} data-status={ticket.status} data-unread={trackingTicketIsUnread(departmentId, ticket, 'status') || trackingTicketIsUnread(departmentId, ticket, 'message')}><td><span className="tracking-ticket-id"><Link to={`/track/${departmentId}/${ticket.id}`} onClick={() => markTrackingTicketSeen(departmentId, ticket)}>{ticket.ticketNumber}</Link>{trackingTicketIsUnread(departmentId, ticket, 'status') && <span className="tracking-update"><span><Bell size={13} /><i /></span>Update</span>}{trackingTicketIsUnread(departmentId, ticket, 'message') && <span className="tracking-new-message"><span><MessageCircle size={13} /><i /></span>New Message</span>}</span>{reactionState.user && <TicketReactions ticketId={ticket.id} user={reactionState.user} reactions={reactionState.byTicket.get(ticket.id)} />}</td><td className="tracking-table-title"><Link to={`/track/${departmentId}/${ticket.id}`} onClick={() => markTrackingTicketSeen(departmentId, ticket)}>{ticket.title}</Link></td><td className="tracking-requester" title={ticket.requesterName}>{ticket.requesterName}</td><td>{ticket.assignee ? <TrackingAssignee departmentId={departmentId} assignee={ticket.assignee} /> : t('รอรับงาน', "Unassigned")}</td><td className="tracking-status-cell"><Status status={ticket.status} /></td><td><time>{date(ticket.createdAt, locale)}</time></td></tr>)}</tbody></table></div> : <p className="tracking-group-empty">{t("ไม่พบงาน", "No tickets found")}</p>}
+            {query.isPending ? <p className="tracking-group-empty">{t("กำลังโหลด…", "Loading…")}</p>
+              : query.isError ? <p className="tracking-group-empty" role="alert">{language === 'en' ? 'Could not load tickets.' : query.error.message} <button onClick={() => void query.refetch()}>{t("ลองอีกครั้ง", "Try again")}</button></p>
+              : query.data.items.length ? (
+                <div className="tracking-table-wrap">
+                  <table className="tracking-table">
+                    <thead><tr><th>Ticket</th><th>{t("หัวข้อ", "Subject")}</th><th>{t("ผู้แจ้ง", "Requester")}</th><th>{t("ผู้รับผิดชอบ IT", "IT assignee")}</th><th>{t("สถานะ", "Status")}</th><th>{t("วันที่แจ้ง", "Submitted on")}</th></tr></thead>
+                    <tbody>{query.data.items.map((ticket) => (
+                      <TrackingTicketRow key={ticket.id} ticket={ticket} departmentId={departmentId}
+                        user={reactionState.user} reactions={reactionState.byTicket.get(ticket.id)} />
+                    ))}</tbody>
+                  </table>
+                </div>
+              ) : <p className="tracking-group-empty">{t("ไม่พบงาน", "No tickets found")}</p>}
             {query.data && query.data.total > query.data.pageSize && <footer className="tracking-pagination"><small>{t("หน้า", "Page")} {page} / {Math.ceil(query.data.total / query.data.pageSize)}</small><Button variant="outline" disabled={page === 1} onClick={() => setPages((old) => ({ ...old, [item.key]: page - 1 }))}>{t("ก่อนหน้า", "Previous")}</Button><Button variant="outline" disabled={page * query.data.pageSize >= query.data.total} onClick={() => setPages((old) => ({ ...old, [item.key]: page + 1 }))}>{t("ถัดไป", "Next")}</Button></footer>}
           </section>;
         })}

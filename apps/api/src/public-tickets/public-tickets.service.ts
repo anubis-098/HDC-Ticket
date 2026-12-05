@@ -79,11 +79,27 @@ export class PublicTicketsService {
         approvalMethod: true,
         approvalInstructions: true,
         approverId: true,
+        _count: { select: { tickets: true } },
       },
       orderBy: [{ sortOrder: 'asc' }, { name: 'asc' }],
     });
     const managers = await this.prisma.itUser.findMany({ where: { id: { in: items.flatMap((c) => c.approverId ? [c.approverId] : []) }, role: 'MANAGER', isActive: true }, select: { id: true, fullName: true, email: true } });
-    return items.map((c) => ({ ...c, approver: managers.find((m) => m.id === c.approverId) ?? null }));
+    const byId = new Map(items.map((category) => [category.id, category]));
+    const totals = new Map<string, number>();
+    for (const category of items) {
+      const seen = new Set<string>();
+      let current: typeof category | undefined = category;
+      while (current && !seen.has(current.id)) {
+        seen.add(current.id);
+        totals.set(current.id, (totals.get(current.id) ?? 0) + category._count.tickets);
+        current = current.parentId ? byId.get(current.parentId) : undefined;
+      }
+    }
+    return items.map(({ _count, ...category }) => ({
+      ...category,
+      ticketCount: totals.get(category.id) ?? _count.tickets,
+      approver: managers.find((manager) => manager.id === category.approverId) ?? null,
+    }));
   }
   private requireId(id: unknown): asserts id is string {
     if (typeof id !== 'string' || !uuidPattern.test(id))

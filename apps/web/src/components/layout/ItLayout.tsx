@@ -1,4 +1,5 @@
 import { useChatNotifications } from '@/features/it/useChatNotifications';
+import { NewTicketAlert } from '@/features/it/NewTicketAlert';
 import { ChatSoundButton } from '@/features/chat/ChatView';
 import { NotificationToast, useNotificationToast } from '@/features/chat/NotificationToast';
 import { useEffect, useRef } from 'react';
@@ -72,6 +73,7 @@ export default function ItLayout() {
   return (
     <div className="it-shell">
       <NotificationToast toast={toast} />
+      {notifications.ticketAlert && <NewTicketAlert key={notifications.ticketAlert.ticket.id} notice={notifications.ticketAlert} onAcknowledge={notifications.acknowledgeTicketAlert} />}
       <aside className="it-sidebar">
         <Link className="it-brand" to="/it/dashboard">
           <img src="/brand/cj-logistics.svg" alt="CJ Logistics" />

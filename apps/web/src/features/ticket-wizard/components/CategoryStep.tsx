@@ -70,6 +70,11 @@ export function CategoryStep({
     );
 
   const visible = options.filter((option) => option.parentId === parentId);
+  const ranks = new Map(visible
+    .filter((option) => (option.ticketCount ?? 0) > 0)
+    .sort((a, b) => (b.ticketCount ?? 0) - (a.ticketCount ?? 0))
+    .slice(0, 3)
+    .map((option, index) => [option.id, index + 1]));
   const trail = categoryPath(options, parentId);
   function navigate(id: string | null) {
     setNavigationParentId(id);
@@ -106,6 +111,7 @@ export function CategoryStep({
               type="button"
               key={option.id}
               className={`choice-card category-choice ${value === option.id ? 'is-selected' : ''}`}
+              data-popularity={ranks.get(option.id)}
               aria-pressed={hasChildren ? undefined : value === option.id}
               onClick={() =>
                 hasChildren ? navigate(option.id) : onSelect(option.id)

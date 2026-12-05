@@ -1,4 +1,4 @@
-import { useEffect, useRef } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { request } from './api';
 import {
@@ -7,10 +7,12 @@ import {
 } from '@/features/chat/incoming-messages';
 import { playChatSound, useChatSound } from '@/features/chat/sound';
 import { readSound } from '@/features/chat/sound-preferences';
+import { newTicketAlertDuration, newTicketAlertExitDuration, type NewTicketNotice } from './NewTicketAlert';
 
 export function useChatNotifications(userId: string | undefined, showToast: (text: string) => void) {
   const client = useQueryClient();
   useChatSound();
+  const [ticketAlert, setTicketAlert] = useState<NewTicketNotice>();
   const tracker = useRef({
     userId,
     messages: new IncomingMessageTracker(),
@@ -23,7 +25,7 @@ export function useChatNotifications(userId: string | undefined, showToast: (tex
         unreadCount: number;
         newTaskCount?: number;
         recent: IncomingMessage[];
-        recentTickets?: IncomingMessage[];
+        recentTickets?: NewTicketNotice['ticket'][];
       }>(
         '/chat/notifications',
       ),
@@ -41,16 +43,27 @@ export function useChatNotifications(userId: string | undefined, showToast: (tex
         tickets: new IncomingMessageTracker(),
       };
     const newMessages = tracker.current.messages.update(summary.data.recent);
-    const newTickets = summary.data.recentTickets
-      ? tracker.current.tickets.update(summary.data.recentTickets)
-      : false;
-    if (!newMessages && !newTickets) return;
-    if (newTickets && (!newMessages || readSound('ticket') !== 'silent')) playChatSound('ticket');
+    const freshTickets = summary.data.recentTickets
+      ? tracker.current.tickets.takeNew(summary.data.recentTickets)
+      : [];
+    const [ticket] = freshTickets;
+    if (!newMessages && !ticket) return;
+    if (ticket && (!newMessages || readSound('ticket') !== 'silent')) playChatSound('ticket');
     else playChatSound('chat');
-    showToast(newTickets && newMessages
-      ? 'มี Ticket ใหม่และข้อความแชทใหม่'
-      : newTickets ? 'มี Ticket ใหม่ในเมนู Task' : 'มีข้อความแชทใหม่');
+    if (ticket) setTicketAlert((current) => ({
+      userId, ticket, count: freshTickets.length + (current?.userId === userId && !current.closing ? current.count : 0),
+    }));
+    if (newMessages) showToast('มีข้อความแชทใหม่');
   }, [summary.data, userId, showToast]);
+  useEffect(() => {
+    if (!ticketAlert) return;
+    const timer = window.setTimeout(() => {
+      setTicketAlert((current) => current === ticketAlert
+        ? ticketAlert.closing ? undefined : { ...ticketAlert, closing: true }
+        : current);
+    }, ticketAlert.closing ? newTicketAlertExitDuration : newTicketAlertDuration);
+    return () => window.clearTimeout(timer);
+  }, [ticketAlert]);
   useEffect(() => {
     if (!userId || typeof EventSource === 'undefined') return;
     const stream = new EventSource('/api/v1/it/chat/events?notifications=1');
@@ -67,5 +80,7 @@ export function useChatNotifications(userId: string | undefined, showToast: (tex
   return {
     unreadCount: summary.data?.unreadCount ?? 0,
     newTaskCount: summary.data?.newTaskCount ?? 0,
+    ticketAlert: ticketAlert?.userId === userId ? ticketAlert : undefined,
+    acknowledgeTicketAlert: () => setTicketAlert((current) => current && !current.closing ? { ...current, closing: true } : current),
   };
 }

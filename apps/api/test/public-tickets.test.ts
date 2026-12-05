@@ -20,6 +20,19 @@ const body = {
 };
 
 describe('guest input', () => {
+  it('sums submitted ticket counts for each visible category and its descendants', async () => {
+    const findMany = vi.fn().mockResolvedValue([
+      { id: 'root', parentId: null, _count: { tickets: 2 } },
+      { id: 'branch', parentId: 'root', _count: { tickets: 0 } },
+      { id: 'leaf', parentId: 'branch', _count: { tickets: 7 } },
+      { id: 'separate', parentId: null, _count: { tickets: 3 } },
+    ]);
+    const prisma = { category: { findMany }, itUser: { findMany: vi.fn().mockResolvedValue([]) } };
+    const service = new PublicTicketsService(prisma as never, {} as never, {} as never, {} as never);
+    expect((await service.categories()).map(({ id, ticketCount }) => [id, ticketCount]))
+      .toEqual([['root', 9], ['branch', 7], ['leaf', 7], ['separate', 3]]);
+  });
+
   it('accepts an extension without an email and normalizes text', () => {
     expect(validateTicketInput(body)).toMatchObject({
       employeeId: 'TH000000',

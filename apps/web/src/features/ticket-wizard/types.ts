@@ -4,6 +4,7 @@ export interface Option {
   key?: string;
 }
 export interface CategoryOption extends Option {
+  ticketCount?: number;
   approver?: { id: string; fullName: string; email: string | null } | null;
   approvalPolicy?: string;
   approvalMethod?: string;

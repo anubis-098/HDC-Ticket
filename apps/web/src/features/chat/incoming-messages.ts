@@ -6,13 +6,16 @@ export class IncomingMessageTracker {
   private ids = new Set<string>();
 
   update(messages: IncomingMessage[]) {
+    return this.takeNew(messages).length > 0;
+  }
+
+  takeNew<T extends IncomingMessage>(messages: T[]): T[] {
     const fresh =
-      this.initialized &&
-      messages.some(
+      this.initialized ? messages.filter(
         (message) =>
           Date.parse(message.createdAt) >= this.latest &&
           !this.ids.has(message.id),
-      );
+      ) : [];
     this.initialized = true;
     this.latest = Math.max(
       this.latest,

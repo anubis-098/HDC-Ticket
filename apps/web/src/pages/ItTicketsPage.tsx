@@ -142,7 +142,7 @@ export default function ItTicketsPage() {
               </thead>
               <tbody>
                 {data.data.items.map((ticket) => (
-                  <tr key={ticket.id} className={(ticket.unreadMessageCount ?? 0) > 0 ? 'it-ticket-unread' : undefined}>
+                  <tr key={ticket.id} data-status={ticket.status} className={`ticket-list-row${(ticket.unreadMessageCount ?? 0) > 0 ? ' it-ticket-unread' : ''}`}>
                     <TableCell>
                       <Link
                         className="it-ticket-link"

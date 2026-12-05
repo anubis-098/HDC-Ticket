@@ -4,7 +4,7 @@ import { createMemoryRouter, RouterProvider } from 'react-router-dom';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import TrackingPage from '@/pages/TrackingPage';
 
-afterEach(() => { vi.unstubAllGlobals(); sessionStorage.clear(); });
+afterEach(() => { vi.restoreAllMocks(); vi.unstubAllGlobals(); sessionStorage.clear(); localStorage.removeItem('tracking-seen:dep'); });
 const department = { id: 'dep', name: 'Inventory Fresh', unit: 'Fresh Food', site: 'CDC' };
 const ticket = { id: 'ticket', ticketNumber: 'CJL-000123', title: 'เครื่องพิมพ์ใช้งานไม่ได้', status: 'NEW_TASK', priority: 'HIGH', requesterName: 'ผู้แจ้งทดสอบ', createdAt: '2026-10-16T01:00:00Z', assignee: null };
 
@@ -23,6 +23,12 @@ describe('department tracking', () => {
     expect(router.state.location.pathname).toBe('/track/dep');
   });
   it('selects a department, shows ordered status tables and opens ticket chat', async () => {
+    const getBounds = Element.prototype.getBoundingClientRect;
+    vi.spyOn(Element.prototype, 'getBoundingClientRect').mockImplementation(function (this: Element) {
+      if (this.classList.contains('tracking-status-section')) return new DOMRect(160, 40, 700, 160);
+      if (this.classList.contains('tracking-ticket-anchor')) return new DOMRect(173, 70, 82, 20);
+      return getBounds.call(this);
+    });
     const messages = [{ id: 'first', senderName: 'เจ้าหน้าที่ IT', message: 'กำลังตรวจสอบครับ', isStaff: true, image: null, createdAt: '2026-10-16T01:00:00Z' }];
     const requests: { url: string; body: Record<string, string> }[] = [];
     vi.stubGlobal('fetch', vi.fn(async (url: string, init?: RequestInit) => {
@@ -41,7 +47,9 @@ describe('department tracking', () => {
       } else if (url.includes('/tickets/ticket')) result = { ...ticket, department, description: 'กระดาษติด', categoryPath: 'อุปกรณ์ / เครื่องพิมพ์', attachments: [], pendingReason: null, resolution: null };
       else {
         const status = new URL(url, 'http://localhost').searchParams.get('status');
-        const items = !status || status === 'NEW_TASK' ? [ticket] : [];
+        const items = !status || status === 'NEW_TASK' ? [
+          { ...ticket, hasNewMessage: true, messageActivityAt: '2026-10-16T01:15:00Z' },
+        ] : [];
         result = { department, items, total: items.length, pageSize: 20 };
       }
       return new Response(JSON.stringify(result), { status: 200 });
@@ -65,7 +73,16 @@ describe('department tracking', () => {
     expect(overview).toHaveTextContent('เปิดทั้งหมด12');
     const headings = screen.getAllByRole('heading', { level: 2 }).map((node) => node.textContent);
     expect(headings.indexOf('New Task')).toBeLessThan(headings.indexOf('Closed'));
-    fireEvent.click(await screen.findByRole('link', { name: /CJL-000123/ }));
+    const ticketLink = await screen.findByRole('link', { name: /CJL-000123/ });
+    const activity = screen.getByText('ข้อความใหม่').parentElement;
+    expect(activity).toHaveAttribute('data-visible', 'true');
+    expect(activity).toHaveAttribute('data-side', 'left');
+    expect(activity).toHaveStyle({ left: '152px', top: '80px' });
+    expect(activity?.parentElement).toBe(document.body);
+    fireEvent.mouseEnter(ticketLink);
+    expect(activity).toHaveAttribute('data-visible', 'false');
+    expect(JSON.parse(localStorage.getItem('tracking-seen:dep') ?? '{}').ticket.message).toBe('2026-10-16T01:15:00Z');
+    fireEvent.click(ticketLink);
     expect(await screen.findByText('กระดาษติด')).toBeInTheDocument();
     expect(await screen.findByText('กำลังตรวจสอบครับ')).toBeInTheDocument();
     fireEvent.change(screen.getByLabelText('ชื่อผู้ส่ง'), { target: { value: 'พนักงานทดสอบ' } });

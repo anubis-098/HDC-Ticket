@@ -47,7 +47,7 @@ export class ChatNotificationsService {
         : Promise.resolve([]),
       receivesTicketNotifications
         ? this.db.ticket.findMany({
-            select: { id: true, createdAt: true },
+            select: { id: true, createdAt: true, ticketNumber: true, title: true },
             orderBy: [{ createdAt: 'desc' }, { id: 'desc' }],
             take: 20,
           })

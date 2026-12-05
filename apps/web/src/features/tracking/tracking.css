@@ -828,64 +828,52 @@
   color: #8291a0;
   font-size: 12px;
 }
-.tracking-ticket-id {
+.tracking-ticket-anchor {
   display: inline-flex;
-  flex-wrap: wrap;
-  max-width: 180px;
-  align-items: center;
-  gap: 7px;
 }
-.tracking-update {
-  display: inline-flex;
-  align-items: center;
-  gap: 4px;
-  color: #d13b43;
+
+.tracking-ticket-activity {
+  position: fixed;
+  z-index: 40;
+  display: grid;
+  gap: 2px;
+  max-width: 96px;
+  padding: 4px 6px;
+  border: 1px solid #eed39b;
+  border-radius: 6px;
+  background: #fff7e2;
+  color: #784a00;
+  box-shadow: 0 2px 6px #78500020;
   font-size: 10px;
   font-weight: 700;
-  letter-spacing: .01em;
+  line-height: 1.2;
+  pointer-events: none;
+  transition: opacity 180ms ease, visibility 180ms;
 }
-.tracking-update > span {
-  position: relative;
-  display: inline-flex;
-  color: #d13b43;
-}
-.tracking-update i {
+
+.tracking-ticket-activity[data-side='left'] { transform: translate(-100%, -50%); }
+.tracking-ticket-activity[data-side='below']::after { display: none; }
+
+.tracking-ticket-activity::after {
   position: absolute;
-  top: -1px;
-  right: -2px;
+  inset-inline-end: -4px;
+  top: calc(50% - 3px);
   width: 6px;
   height: 6px;
-  border: 1px solid white;
-  border-radius: 50%;
-  background: #e3343f;
+  border: solid #eed39b;
+  border-width: 1px 1px 0 0;
+  background: #fff7e2;
+  content: '';
+  transform: rotate(45deg);
 }
-.tracking-new-message {
-  display: inline-flex;
-  align-items: center;
-  gap: 4px;
-  padding: 3px 7px;
-  border: 1px solid #f2cd76;
-  border-radius: 6px;
-  background: #fff3cd;
-  color: #865000;
-  font-size: 11px;
-  font-weight: 700;
+
+.tracking-ticket-activity > span { display: flex; align-items: center; gap: 4px; }
+.tracking-ticket-activity svg { flex: none; }
+.tracking-ticket-activity[data-visible='false'] {
+  opacity: 0;
+  visibility: hidden;
 }
-.tracking-new-message > span {
-  position: relative;
-  display: inline-flex;
-  color: #a36700;
-}
-.tracking-new-message i {
-  position: absolute;
-  top: -1px;
-  right: -2px;
-  width: 6px;
-  height: 6px;
-  border: 1px solid white;
-  border-radius: 50%;
-  background: #e59213;
-}
+@media (prefers-reduced-motion: reduce) { .tracking-ticket-activity { transition: none; } }
 .tracking-requester {
   max-width: 130px;
   overflow: hidden;
