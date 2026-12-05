@@ -124,7 +124,7 @@ describe('Account and chat UI', () => {
       </QueryClientProvider>,
     );
     expect(
-      screen.getByText('หน้านี้สำหรับ Administrator เท่านั้น'),
+      screen.getByText('คุณไม่มีสิทธิ์จัดการบัญชี'),
     ).toBeInTheDocument();
     expect(api.request).not.toHaveBeenCalled();
   });

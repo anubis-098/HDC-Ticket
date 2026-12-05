@@ -4,8 +4,11 @@ export type ItStatus =
   'NEW_TASK' | 'IN_PROGRESS' | 'PENDING' | 'SUCCESS' | 'CLOSED';
 export type TrendPeriod = 'day' | 'week' | 'month';
 export type TrendPoint = { date: string } & Record<ItStatus, number>;
+export type TicketReactionKind = 'LIKE' | 'LOVE' | 'HAHA' | 'WOW' | 'SAD' | 'THANKS';
+export type TicketReaction = { kind: TicketReactionKind; user: Pick<ItUser, 'id' | 'fullName' | 'avatarId'> };
 export interface ItChatMessage {
   isGuest?: boolean;
+  hasProfile?: boolean;
   id: string;
   message: string;
   imageId: string | null;
@@ -26,13 +29,14 @@ export interface ItUser {
   avatarId?: string | null;
   coverId?: string | null;
   presence?: string;
+  profileBio?: string | null;
   isActive?: boolean;
 }
 export const roleLabel = {
   MANAGER: 'Manager',
   ADMIN: 'Administrator',
   SUPPORT: 'Super Admin',
-  DEPARTMENT: 'Department',
+  DEPARTMENT: 'User',
 };
 export interface ItStaff {
   id: string;
@@ -40,6 +44,7 @@ export interface ItStaff {
   fullName: string;
 }
 export interface ItTicket {
+  reactions?: TicketReaction[];
   approvalStatus?: string;
   approverEmail?: string | null;
   unreadMessageCount?: number;

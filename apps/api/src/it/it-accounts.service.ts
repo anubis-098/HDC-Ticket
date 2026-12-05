@@ -35,6 +35,11 @@ export function input(body: unknown): Record<string, unknown> {
     throw new BadRequestException('ข้อมูลไม่ถูกต้อง');
   return body as Record<string, unknown>;
 }
+export const chatProfileFields = {
+  id: true, fullName: true, role: true, avatarId: true, coverId: true,
+  profileBio: true, isActive: true, presence: true, lastSeenAt: true,
+} as const;
+
 export function effective<
   T extends { presence: string; lastSeenAt: Date | null },
 >(user: T) {
@@ -134,8 +139,8 @@ export class ItAccountsService {
     return { emailNotifications: enabled };
   }
   async create(user: Actor, body: unknown) {
-    admin(user);
     const b = input(body);
+    if (user.role !== 'SUPPORT' || b.role !== 'DEPARTMENT') admin(user);
     const employeeId =
       typeof b.employeeId === 'string' ? b.employeeId.trim().toUpperCase() : '';
     const central = centrallyManaged();
@@ -278,8 +283,14 @@ export class ItAccountsService {
       presence?: string;
       avatarId?: string | null;
       coverId?: string | null;
+      profileBio?: string | null;
       lastSeenAt: Date;
     } = { lastSeenAt: new Date() };
+    if (b.profileBio !== undefined) {
+      if (typeof b.profileBio !== 'string' || b.profileBio.length > 180)
+        throw new BadRequestException('ข้อความแนะนำตัวต้องไม่เกิน 180 ตัวอักษร');
+      data.profileBio = b.profileBio.trim() || null;
+    }
     if (b.fullName !== undefined) {
       if (centrallyManaged()) throw new ForbiddenException(accountManagementMessage);
       if (
@@ -375,7 +386,10 @@ export class ItAccountsService {
           where: { ticketId },
           take: 100,
           orderBy: [{ createdAt: 'desc' }, { id: 'desc' }],
-          include: { attachment: { select: { id: true, mime: true, fileName: true } } },
+          include: {
+            attachment: { select: { id: true, mime: true, fileName: true } },
+            sender: { select: chatProfileFields },
+          },
         })
       : [];
     return {
@@ -398,7 +412,8 @@ export class ItAccountsService {
           image: m.attachment,
           reads: [],
           isGuest: true,
-          user: {
+          hasProfile: Boolean(m.sender?.isActive),
+          user: m.sender?.isActive ? { ...effective(m.sender), username: '', fullName: m.senderName } : {
             id: `guest:${m.id}`,
             username: '',
             fullName: m.senderName,

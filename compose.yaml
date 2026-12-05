@@ -32,6 +32,7 @@ services:
     build:
       context: .
       dockerfile: apps/api/Dockerfile
+    command: ["sh", "-c", "npm run db:migrate && exec node dist/src/main.js"]
     environment:
       DATABASE_URL: ${DATABASE_URL:?Set DATABASE_URL using postgres hostname}
       API_PORT: 3000

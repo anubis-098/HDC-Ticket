@@ -1,6 +1,6 @@
 import { useState } from 'react';
 import { useQuery } from '@tanstack/react-query';
-import { MessageCircle, Search } from 'lucide-react';
+import { Download, MessageCircle, Search } from 'lucide-react';
 import { Link, useSearchParams } from 'react-router-dom';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent } from '@/components/ui/card';
@@ -38,6 +38,7 @@ export default function ItTicketsPage() {
   const sort = params.get('sort') ?? 'newest';
   const departmentId = params.get('departmentId') ?? '';
   const assigneeId = params.get('assigneeId') ?? '';
+  const exportQuery = new URLSearchParams({ status, search, sort, departmentId, assigneeId });
   const [input, setInput] = useState(search);
   const staffList = useQuery({ queryKey: ['it', 'staff'], queryFn: staff });
   const departmentList = useQuery({ queryKey: ['it', 'ticket-departments'], queryFn: ticketDepartments });
@@ -67,6 +68,11 @@ export default function ItTicketsPage() {
           <h1>Task</h1>
           <p>ค้นหาและจัดการงานแจ้งปัญหาทั้งหมด</p>
         </div>
+        <Button asChild variant="outline">
+          <a href={`/api/v1/it/tickets/export.csv?${exportQuery}`} download title="ส่งออกทุก Ticket ที่ตรงกับตัวกรอง">
+            <Download size={17} aria-hidden="true" /> ดาวน์โหลด CSV
+          </a>
+        </Button>
       </div>
       <Card>
         <CardContent className="it-task-content">

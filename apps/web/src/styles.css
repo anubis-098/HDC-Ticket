@@ -560,11 +560,13 @@ body {
 @media (max-width: 640px) {
   .site-header-actions { gap: 7px; margin-inline-start: auto; }
   .site-header-actions .site-staff-link { padding-inline: 5px; font-size: 13px; }
+  .site-header-actions .site-user-link { padding-inline: 5px; font-size: 13px; }
 }
 @media (max-width: 430px) {
   .site-shell-landing .site-header { display: grid; grid-template-columns: minmax(0, 1fr) auto; }
   .site-shell-landing .site-header-actions { display: contents; }
   .site-shell-landing .site-staff-link { grid-area: 2 / 2; justify-self: end; }
+  .site-shell-landing .site-user-link { grid-area: 2 / 1; justify-self: end; }
   .landing-language-switch { grid-area: 1 / 2; }
 }
 @media (prefers-reduced-motion: reduce) {

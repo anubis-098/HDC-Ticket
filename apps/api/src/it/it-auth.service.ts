@@ -7,8 +7,14 @@ import { PrismaService } from '../prisma/prisma.service';
 
 const cookieName = 'cjl_it_session';
 const sessionMs = 24 * 60 * 60 * 1000;
+const userSessionMs = 7 * sessionMs;
+const userCookieName = 'cjl_user_session';
 const jwtAlgorithm = 'HS256';
-export const safeUser = { id: true, username: true, fullName: true, role: true, employeeId: true, email: true, departmentId: true, avatarId: true, coverId: true, presence: true, lastSeenAt: true } as const;
+export const safeUser = { id: true, username: true, fullName: true, role: true, employeeId: true, email: true, departmentId: true, avatarId: true, coverId: true, presence: true, lastSeenAt: true, profileBio: true } as const;
+
+function canAccessUserPortal(role: CentralAccount['role']) {
+  return role === 'DEPARTMENT' || role === 'ADMIN';
+}
 
 @Injectable()
 export class ItAuthService {
@@ -26,9 +32,9 @@ export class ItAuthService {
     return process.env.IT_JWT_SECRET || 'cjl-ticket-local-development-jwt-secret-change-me';
   }
 
-  private signJwt(userId: string, sessionId: string, expiresAt: Date, revision?: number) {
+  private signJwt(userId: string, sessionId: string, expiresAt: Date, revision?: number, userMode = false) {
     const header = Buffer.from(JSON.stringify({ alg: jwtAlgorithm, typ: 'JWT' })).toString('base64url');
-    const payload = Buffer.from(JSON.stringify({ sub: userId, sid: sessionId, revision, iat: Math.floor(Date.now() / 1000), exp: Math.floor(expiresAt.getTime() / 1000) })).toString('base64url');
+    const payload = Buffer.from(JSON.stringify({ sub: userId, sid: sessionId, revision, aud: userMode ? 'user' : undefined, iat: Math.floor(Date.now() / 1000), exp: Math.floor(expiresAt.getTime() / 1000) })).toString('base64url');
     const input = `${header}.${payload}`;
     const signature = createHmac('sha256', this.secret()).update(input).digest('base64url');
     return `${input}.${signature}`;
@@ -40,7 +46,7 @@ export class ItAuthService {
     const [header, payload, signature] = parts;
     try {
       const parsedHeader = JSON.parse(Buffer.from(header, 'base64url').toString('utf8')) as { alg?: string; typ?: string };
-      const parsedPayload = JSON.parse(Buffer.from(payload, 'base64url').toString('utf8')) as { sub?: unknown; sid?: unknown; exp?: unknown; revision?: unknown };
+      const parsedPayload = JSON.parse(Buffer.from(payload, 'base64url').toString('utf8')) as { sub?: unknown; sid?: unknown; exp?: unknown; revision?: unknown; aud?: unknown };
       if (parsedHeader.alg !== jwtAlgorithm || parsedHeader.typ !== 'JWT' || typeof parsedPayload.sub !== 'string' || typeof parsedPayload.sid !== 'string' || typeof parsedPayload.exp !== 'number' || parsedPayload.exp <= Math.floor(Date.now() / 1000)) return null;
       const expected = Buffer.from(createHmac('sha256', this.secret()).update(`${header}.${payload}`).digest('base64url'));
       const actual = Buffer.from(signature);
@@ -58,7 +64,7 @@ export class ItAuthService {
     if (this.attempts.size > 10000) this.attempts.delete(this.attempts.keys().next().value!);
   }
 
-  async login(body: unknown, client: string) {
+  async login(body: unknown, client: string, userMode = false) {
     this.limit(client);
     const input = body && typeof body === 'object' ? body as Record<string, unknown> : {};
     const username = typeof input.username === 'string' ? input.username.trim().toLowerCase() : '';
@@ -71,31 +77,34 @@ export class ItAuthService {
       : await this.prisma.itUser.findUnique({ where: { username } });
     if (!user || !user.isActive || (!central && !(await argon2.verify(user.passwordHash, password))))
       throw new UnauthorizedException('ชื่อผู้ใช้หรือรหัสผ่านไม่ถูกต้อง');
-    const expiresAt = new Date(Date.now() + sessionMs);
+    if (userMode && !canAccessUserPortal(user.role))
+      throw new UnauthorizedException('บัญชีนี้ไม่มีสิทธิ์เข้าสู่ระบบผู้ใช้งาน');
+    const expiresAt = new Date(Date.now() + (userMode ? userSessionMs : sessionMs));
     const session = await this.prisma.itSession.create({ data: { userId: user.id, tokenHash: this.hash(randomBytes(32).toString('base64url')), expiresAt } });
-    const token = this.signJwt(user.id, session.id, expiresAt, central?.revision);
+    const token = this.signJwt(user.id, session.id, expiresAt, central?.revision, userMode);
     await this.prisma.itSession.update({ where: { id: session.id }, data: { tokenHash: this.hash(token) } });
     this.attempts.delete(client);
     await this.prisma.itUser.update({ where: { id: user.id }, data: { lastSeenAt: new Date(), presence: 'ONLINE' } });
     return { token, user: { id: user.id, username: user.username, fullName: user.fullName, role: user.role } };
   }
 
-  async requireUser(request: IncomingMessage) {
-    const cookie = request.headers.cookie?.split(';').map((part) => part.trim()).find((part) => part.startsWith(`${cookieName}=`));
-    const token = cookie?.slice(cookieName.length + 1);
+  async requireUser(request: IncomingMessage, userMode = false) {
+    const name = userMode ? userCookieName : cookieName;
+    const cookie = request.headers.cookie?.split(';').map((part) => part.trim()).find((part) => part.startsWith(`${name}=`));
+    const token = cookie?.slice(name.length + 1);
     const rawToken = token;
     const claims = rawToken ? this.verifyJwt(rawToken) : null;
-    if (!rawToken || !claims) throw new UnauthorizedException('กรุณาเข้าสู่ระบบ');
+    if (!rawToken || !claims || claims.aud !== (userMode ? 'user' : undefined)) throw new UnauthorizedException('กรุณาเข้าสู่ระบบ');
     const session = await this.prisma.itSession.findUnique({ where: { tokenHash: this.hash(rawToken) }, include: { user: { select: { ...safeUser, isActive: true } } } });
     if (!session || session.id !== claims.sid || session.userId !== claims.sub || session.revokedAt || session.expiresAt <= new Date())
       throw new UnauthorizedException('กรุณาเข้าสู่ระบบ');
     if (centrallyManaged()) {
       if (!Number.isInteger(claims.revision)) throw new UnauthorizedException('กรุณาเข้าสู่ระบบใหม่');
       const central = await centralAccounts<CentralAccount>('/' + session.userId);
-      if (!central.isActive || central.revision !== claims.revision) throw new UnauthorizedException('กรุณาเข้าสู่ระบบใหม่');
+      if (!central.isActive || central.revision !== claims.revision || (userMode && !canAccessUserPortal(central.role))) throw new UnauthorizedException('กรุณาเข้าสู่ระบบใหม่');
       return { user: { ...session.user, ...centralAccountFields(central) }, sessionId: session.id };
     }
-    if (!session.user.isActive || claims.revision !== undefined) throw new UnauthorizedException('กรุณาเข้าสู่ระบบใหม่');
+    if (!session.user.isActive || claims.revision !== undefined || (userMode && !canAccessUserPortal(session.user.role))) throw new UnauthorizedException('กรุณาเข้าสู่ระบบใหม่');
     return { user: session.user, sessionId: session.id };
   }
 
@@ -184,19 +193,19 @@ export class ItAuthService {
     }, { timeout: 12_000 });
   }
 
-  async logout(request: IncomingMessage) {
-    const { sessionId, user } = await this.requireUser(request);
+  async logout(request: IncomingMessage, userMode = false) {
+    const { sessionId, user } = await this.requireUser(request, userMode);
     await this.prisma.itSession.update({ where: { id: sessionId }, data: { revokedAt: new Date() } });
     await this.prisma.itUser.update({ where: { id: user.id }, data: { presence: 'OFFLINE' } });
   }
 
-  cookie(token: string) {
+  cookie(token: string, userMode = false) {
     const secure = process.env.SESSION_COOKIE_SECURE === 'false' ? '' : '; Secure';
-    return `${cookieName}=${token}; HttpOnly; SameSite=Strict; Path=/api/v1/it; Max-Age=${sessionMs / 1000}${secure}`;
+    return `${userMode ? userCookieName : cookieName}=${token}; HttpOnly; SameSite=Strict; Path=/api/v1/${userMode ? 'user' : 'it'}; Max-Age=${(userMode ? userSessionMs : sessionMs) / 1000}${secure}`;
   }
 
-  clearCookie() {
+  clearCookie(userMode = false) {
     const secure = process.env.SESSION_COOKIE_SECURE === 'false' ? '' : '; Secure';
-    return `${cookieName}=; HttpOnly; SameSite=Strict; Path=/api/v1/it; Max-Age=0${secure}`;
+    return `${userMode ? userCookieName : cookieName}=; HttpOnly; SameSite=Strict; Path=/api/v1/${userMode ? 'user' : 'it'}; Max-Age=0${secure}`;
   }
 }

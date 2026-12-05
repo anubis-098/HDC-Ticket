@@ -49,6 +49,7 @@ export type TrackingDetail = TrackingTicket & {
 };
 export type TrackingMessage = {
   staff?: { id: string; fullName: string; role: 'ADMIN' | 'SUPPORT'; avatarId: string | null; presence: string } | null;
+  sender?: Pick<import('@/features/it/types').ItUser, 'id' | 'fullName' | 'role' | 'avatarId' | 'coverId' | 'profileBio' | 'presence'> | null;
   presence?: string;
   id: string;
   senderName: string;

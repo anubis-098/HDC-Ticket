@@ -28,6 +28,8 @@ export default function ItAccountsPage() {
   const allowed = identity.data?.user.role === 'ADMIN' || identity.data?.user.role === 'MANAGER';
   const readOnly = central || identity.data?.user.role === 'MANAGER';
   const isAdmin = identity.data?.user.role === 'ADMIN';
+  const createsUsersOnly = identity.data?.user.role === 'SUPPORT';
+  const canCreate = isAdmin || createsUsersOnly;
   const users = useQuery({
     queryKey: ['it', 'accounts'],
     queryFn: () => request<ItUser[]>('/accounts'),
@@ -36,7 +38,7 @@ export default function ItAccountsPage() {
   const departments = useQuery({
     queryKey: ['it', 'departments'],
     queryFn: () => request<Department[]>('/departments'),
-    enabled: allowed,
+    enabled: allowed || createsUsersOnly,
   });
   const [form, setForm] = useState(blank);
   const [editing, setEditing] = useState<string | null>(null);
@@ -67,7 +69,7 @@ export default function ItAccountsPage() {
   }
   async function save(event: React.FormEvent) {
     event.preventDefault();
-    if (!isAdmin || (editing && readOnly) || busy) return;
+    if (!canCreate || (editing && (!isAdmin || readOnly)) || busy) return;
     setBusy(true);
     setMessage('');
     try {
@@ -103,19 +105,19 @@ export default function ItAccountsPage() {
       setBusy(false);
     }
   }
-  if (!allowed) return <p>หน้านี้สำหรับ Administrator เท่านั้น</p>;
+  if (!allowed && !canCreate) return <p>คุณไม่มีสิทธิ์จัดการบัญชี</p>;
   return (
     <>
       <div className="it-page-head">
         <div>
           <span className="it-overline">ACCESS MANAGEMENT</span>
           <h1>Account</h1>
-          <p>{central ? 'บัญชีใหม่จะบันทึกใน HDC Data Center แก้ไขบัญชีเดิมและรหัสผ่านได้ที่ Data Center' : 'จัดการบัญชีและสิทธิ์การใช้งาน'}</p>
+          <p>{createsUsersOnly ? 'สร้างบัญชี User สำหรับพนักงาน' : central ? 'บัญชีใหม่จะบันทึกใน HDC Data Center แก้ไขบัญชีเดิมและรหัสผ่านได้ที่ Data Center' : 'จัดการบัญชีและสิทธิ์การใช้งาน'}</p>
         </div>
-        {isAdmin && <Button
+        {canCreate && <Button
           onClick={() => {
             setEditing(null);
-            setForm(blank);
+            setForm(createsUsersOnly ? { ...blank, role: 'DEPARTMENT' } : blank);
             setOpen(true);
             setMessage('');
           }}
@@ -132,7 +134,7 @@ export default function ItAccountsPage() {
           <b>Super Admin</b> จัดการงาน ยกเว้นลบ/ปิด Task และรหัสผ่านผู้อื่น
         </span>
         <span>
-          <b>Department</b> ติดตามงานแผนกตนเอง
+          <b>User</b> ติดตามงานแผนกตนเอง
         </span>
       </div>
       {message && (
@@ -227,6 +229,7 @@ export default function ItAccountsPage() {
               Role
               <select
                 value={form.role}
+                disabled={createsUsersOnly}
                 onChange={(e) => setForm({ ...form, role: e.target.value })}
               >
                 {Object.entries(roleLabel).map(([value, label]) => (
@@ -313,7 +316,7 @@ export default function ItAccountsPage() {
           </div>
         </form>
       )}
-      <div className="account-table">
+      {allowed && <div className="account-table">
         <table>
           <thead>
             <tr>
@@ -393,7 +396,7 @@ export default function ItAccountsPage() {
           </tbody>
         </table>
         {users.isPending && <p>กำลังโหลด…</p>}
-      </div>
+      </div>}
     </>
   );
 }

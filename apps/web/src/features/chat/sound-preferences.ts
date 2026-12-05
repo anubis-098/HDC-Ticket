@@ -11,6 +11,10 @@ export const soundOptions = [
   { id: 'knock', label: 'เคาะสองครั้ง', src: '/sounds/notification-knock.wav' },
   { id: 'spark', label: 'ประกาย', src: '/sounds/notification-spark.wav' },
   { id: 'signal', label: 'สัญญาณสามจังหวะ', src: '/sounds/notification-signal.wav' },
+  { id: 'metal-strike', label: 'โลหะกระทบ · ตึ้ง', src: '/sounds/notification-metal-strike.wav' },
+  { id: 'brass-call', label: 'แตรประกาศ', src: '/sounds/notification-brass-call.wav' },
+  { id: 'victory', label: 'สำเร็จ · ไล่โทนขึ้น', src: '/sounds/notification-victory.wav' },
+  { id: 'shatter', label: 'พลาด · กระแทกโทนลง', src: '/sounds/notification-shatter.wav' },
   { id: 'silent', label: 'ปิดเสียง', src: null },
 ] as const;
 

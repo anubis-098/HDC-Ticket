@@ -17,8 +17,8 @@ export class ItApiError extends Error {
   }
 }
 
-export async function request<T>(path: string, init?: RequestInit): Promise<T> {
-  const response = await fetch(`/api/v1/it${path}`, {
+export async function request<T>(path: string, init?: RequestInit, area: 'it' | 'user' = 'it'): Promise<T> {
+  const response = await fetch(`/api/v1/${area}${path}`, {
     credentials: 'same-origin',
     cache: 'no-store',
     ...init,
@@ -106,11 +106,11 @@ export const profile = (data: object) =>
     method: 'POST',
     body: JSON.stringify(data),
   });
-export const uploadImage = async (file: File) => {
+export const uploadImage = async (file: File, area: 'it' | 'user' = 'it') => {
   if (file.size > 8 * 1024 * 1024) throw new Error('รูปต้องมีขนาดไม่เกิน 8 MB');
   const body = new FormData();
   body.append('image', file);
-  return request<{ id: string }>('/images', { method: 'POST', body });
+  return request<{ id: string }>('/images', { method: 'POST', body }, area);
 };
 export const imageUrl = (id: string) => `/api/v1/it/images/${id}`;
 export const staff = () => request<ItStaff[]>('/staff');

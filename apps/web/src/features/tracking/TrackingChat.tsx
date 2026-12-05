@@ -17,13 +17,16 @@ import { playChatSound } from '@/features/chat/sound';
 import { IncomingMessageTracker } from '@/features/chat/incoming-messages';
 import { EmojiPicker } from '@/features/chat/EmojiPicker';
 import { trackingFile, trackingRequest, uploadTrackingChatAttachment, type TrackingMessage } from './api';
+import { userRequest } from './user-api';
 
 export function TrackingChat({
   departmentId,
   ticketId,
+  accountId,
 }: {
   departmentId: string;
   ticketId: string;
+  accountId?: string;
 }) {
   const { t } = usePublicLanguage();
   const client = useQueryClient();
@@ -128,7 +131,7 @@ export function TrackingChat({
   const [attachment, setAttachment] = useState<{ id: string; fileName: string; mime: string; size: number } | null>(null);
   const [error, setError] = useState('');
   const [busy, setBusy] = useState(false);
-  const attempt = useRef<{ payload: string; id: string } | null>(null);
+  const attempt = useRef<{ payload: string; id: string; accountId?: string } | null>(null);
   const sending = useRef(false);
   const feed = useRef<HTMLDivElement>(null);
   const bottom = useRef(true);
@@ -138,30 +141,33 @@ export function TrackingChat({
       feed.current.scrollTop = feed.current.scrollHeight;
   }, [latestId]);
 
+  const canSend = Boolean((accountId || name.trim()) && (draft.trim() || attachment));
+
   async function send() {
-    if (sending.current || !name.trim() || (!draft.trim() && !attachment)) return;
+    if (sending.current || !canSend) return;
     sending.current = true;
     setBusy(true);
     setError('');
     try {
-      const payload = JSON.stringify({
-        senderName: name.trim(),
+      const message = {
+        senderName: accountId ? undefined : name.trim(),
         message: draft.trim(),
         attachmentId: attachment?.id,
-      });
-      if (attempt.current?.payload !== payload)
-        attempt.current = { payload, id: createRequestId() };
-      const result = await trackingRequest<{ id: string }>(path, {
+      };
+      const payload = JSON.stringify(message);
+      if (attempt.current?.payload !== payload || attempt.current.accountId !== accountId)
+        attempt.current = { payload, id: createRequestId(), accountId };
+      const request = {
         method: 'POST',
-        body: JSON.stringify({
-          ...JSON.parse(payload),
-          requestId: attempt.current.id,
-        }),
-      });
+        body: JSON.stringify({ ...message, requestId: attempt.current.id }),
+      };
+      const result = accountId
+        ? await userRequest<{ id: string }>(`/tracking/${path}`, request)
+        : await trackingRequest<{ id: string }>(path, request);
       const nextIds = new Set([...ownIds, result.id].slice(-500));
       setOwnIds(nextIds);
       try {
-        sessionStorage.setItem('tracking-sender', name.trim());
+        if (!accountId) sessionStorage.setItem('tracking-sender', name.trim());
         sessionStorage.setItem(
           'tracking-own-messages',
           JSON.stringify([...nextIds]),
@@ -257,21 +263,25 @@ export function TrackingChat({
         {!chat.isPending && !chat.isError && !messages.length && (
           <p className="helpdesk-chat-empty">{t("เริ่มบทสนทนาได้ที่นี่", "Start a conversation here")}</p>
         )}
-        {messages.map((m) => (
+        {messages.map((m) => {
+          const profile = m.isStaff ? m.staff : m.sender;
+          const profilePath = `/api/v1/tracking/${departmentId}/tickets/${ticketId}/senders/${profile?.id}`;
+          return (
           <ChatMessage
             key={m.id}
             id={m.id}
             name={m.senderName}
             nameContent={
-              m.isStaff && m.staff ? (
+              profile ? (
                 <Avatar
-                  user={{ ...m.staff, username: '' }}
+                  user={{ ...profile, username: '' }}
                   nameOnly
                   avatarUrl={
-                    m.staff.avatarId
-                      ? trackingAvatar(departmentId, m.staff.id)
+                    profile.avatarId
+                      ? m.isStaff ? trackingAvatar(departmentId, profile.id) : `${profilePath}/avatar`
                       : undefined
                   }
+                  coverUrl={!m.isStaff && m.sender?.coverId ? `${profilePath}/cover` : undefined}
                 />
               ) : undefined
             }
@@ -302,7 +312,8 @@ export function TrackingChat({
               ))}
             {m.message && <p>{m.message}</p>}
           </ChatMessage>
-        ))}
+          );
+        })}
       </div>
       <form
         className="helpdesk-chat-compose"
@@ -311,7 +322,7 @@ export function TrackingChat({
           void send();
         }}
       >
-        <label className="helpdesk-chat-sender" htmlFor="tracking-name">
+        {!accountId && <label className="helpdesk-chat-sender" htmlFor="tracking-name">
           {t("ชื่อผู้ส่ง", "Sender name")}
           <input
             id="tracking-name"
@@ -323,7 +334,7 @@ export function TrackingChat({
             placeholder={t("ชื่อที่ให้ IT ติดต่อกลับ", "Name IT can contact")}
             autoComplete="name"
           />
-        </label>
+        </label>}
         <div className="chat-input-group">
           {attachment && (
             <div className="chat-attachment">
@@ -360,7 +371,7 @@ export function TrackingChat({
             <small>{draft.length} {t("/ 1,000 · ไฟล์ ≤ 20 MB", "/ 1,000 · Files ≤ 20 MB")}</small>
             <Button
               type="submit"
-              disabled={busy || !name.trim() || (!draft.trim() && !attachment)}
+              disabled={busy || !canSend}
               aria-label={t("ส่งข้อความ", "Send message")}
             >
               <Send size={16} />

@@ -9,8 +9,10 @@ import {
   Query,
   Req,
   Res,
+  StreamableFile,
 } from '@nestjs/common';
 import type { IncomingMessage, ServerResponse } from 'node:http';
+import { Readable } from 'node:stream';
 import { ItAuthService } from './it-auth.service';
 import { ItTicketsService } from './it-tickets.service';
 import { checkItWrite } from './it-request';
@@ -85,6 +87,25 @@ export class ItTicketsController {
   ) {
     const { user } = await this.auth.requireUser(request);
     return this.tickets.list(status, search, page, user, { sort, departmentId, assigneeId, priority });
+  }
+
+  @Get('tickets/export.csv')
+  @Header('Cache-Control', 'no-store')
+  async exportCsv(
+    @Req() request: IncomingMessage,
+    @Query('status') status: string,
+    @Query('search') search: string,
+    @Query('sort') sort: string,
+    @Query('departmentId') departmentId: string,
+    @Query('assigneeId') assigneeId: string,
+  ) {
+    const { user } = await this.auth.requireUser(request);
+    const rows = await this.tickets.exportCsv(status, search, user, { sort, departmentId, assigneeId });
+    const date = new Date().toLocaleDateString('sv-SE', { timeZone: 'Asia/Bangkok' });
+    return new StreamableFile(Readable.from(rows), {
+      type: 'text/csv; charset=utf-8',
+      disposition: `attachment; filename="hdc-tickets-${date}.csv"`,
+    });
   }
 
   @Get('tickets/:id')

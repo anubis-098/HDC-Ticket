@@ -1,3 +1,5 @@
+import { TicketReactions, useTicketReactions } from '@/features/tracking/TicketReactions';
+import { useUserSession } from '@/features/tracking/user-api';
 import { localizedCategory } from '@/lib/category-label';
 import { usePublicLanguage } from '@/app/public-language';
 import { useState, type CSSProperties, type FormEvent, type FocusEvent, type MouseEvent } from 'react';
@@ -55,9 +57,9 @@ export function CopyTicketNumberButton({ ticketNumber }: { ticketNumber: string 
   }
 
   return (
-    <Button type="button" variant="ghost" className="tracking-copy-ticket" onClick={() => void copyTicketNumber()} aria-label={t(`คัดลอกเลข Ticket ${ticketNumber}`, `Copy ticket number ${ticketNumber}`)} title={t("คัดลอกเลข Ticket", "Copy ticket number")}>
+    <Button type="button" variant="ghost" className="tracking-copy-ticket" onClick={() => void copyTicketNumber()} aria-label={t(`คัดลอกหมายเลข Ticket ${ticketNumber}`, `Copy ticket number ${ticketNumber}`)}>
       {copied ? <Check size={16} /> : <Copy size={16} />}
-      <span>{copied ? t('คัดลอกแล้ว', "Copied") : 'Copy'}</span>
+      <span>{copied ? t('คัดลอกแล้ว', "Copied") : t("คัดลอกหมายเลข Ticket", "Copy ticket number")}</span>
     </Button>
   );
 }
@@ -127,6 +129,7 @@ function TaskList({ departmentId }: { departmentId: string }) {
     ),
     refetchInterval: 15_000,
   })) });
+  const reactionState = useTicketReactions(departmentId, queries.flatMap((query) => query.data?.items.map(({ id }) => id) ?? []));
   const department = overview.data?.department ?? queries.find((query) => query.data)?.data?.department;
   const total = queries.reduce((sum, query) => sum + (query.data?.total ?? 0), 0);
   const refresh = () => {
@@ -190,7 +193,7 @@ function TaskList({ departmentId }: { departmentId: string }) {
           const page = pages[item.key] ?? 1;
           return <section className="tracking-status-section" key={item.key}>
             <header><h2>{item.key ? <Status status={item.key} /> : t('ล่าสุด · เรียงตามวันที่แจ้ง', "Latest · sorted by submission date")}</h2><small>{query.data?.total ?? (query.isPending ? '…' : 0)} {t("งาน", "tickets")}</small></header>
-{query.isPending ? <p className="tracking-group-empty">{t("กำลังโหลด…", "Loading…")}</p> : query.isError ? <p className="tracking-group-empty" role="alert">{language === 'en' ? 'Could not load tickets.' : query.error.message} <button onClick={() => void query.refetch()}>{t("ลองอีกครั้ง", "Try again")}</button></p> : query.data.items.length ? <div className="tracking-table-wrap"><table className="tracking-table"><thead><tr><th>Ticket</th><th>{t("หัวข้อ", "Subject")}</th><th>{t("ผู้แจ้ง", "Requester")}</th><th>{t("ผู้รับผิดชอบ IT", "IT assignee")}</th><th>{t("สถานะ", "Status")}</th><th>{t("วันที่แจ้ง", "Submitted on")}</th></tr></thead><tbody>{query.data.items.map((ticket) => <tr key={ticket.id} data-status={ticket.status} data-unread={trackingTicketIsUnread(departmentId, ticket, 'status') || trackingTicketIsUnread(departmentId, ticket, 'message')}><td><span className="tracking-ticket-id"><Link to={`/track/${departmentId}/${ticket.id}`} onClick={() => markTrackingTicketSeen(departmentId, ticket)}>{ticket.ticketNumber}</Link>{trackingTicketIsUnread(departmentId, ticket, 'status') && <span className="tracking-update"><span><Bell size={13} /><i /></span>Update</span>}{trackingTicketIsUnread(departmentId, ticket, 'message') && <span className="tracking-new-message"><span><MessageCircle size={13} /><i /></span>New Message</span>}</span></td><td className="tracking-table-title"><Link to={`/track/${departmentId}/${ticket.id}`} onClick={() => markTrackingTicketSeen(departmentId, ticket)}>{ticket.title}</Link></td><td className="tracking-requester" title={ticket.requesterName}>{ticket.requesterName}</td><td>{ticket.assignee ? <TrackingAssignee departmentId={departmentId} assignee={ticket.assignee} /> : t('รอรับงาน', "Unassigned")}</td><td className="tracking-status-cell"><Status status={ticket.status} /></td><td><time>{date(ticket.createdAt, locale)}</time></td></tr>)}</tbody></table></div> : <p className="tracking-group-empty">{t("ไม่พบงาน", "No tickets found")}</p>}
+{query.isPending ? <p className="tracking-group-empty">{t("กำลังโหลด…", "Loading…")}</p> : query.isError ? <p className="tracking-group-empty" role="alert">{language === 'en' ? 'Could not load tickets.' : query.error.message} <button onClick={() => void query.refetch()}>{t("ลองอีกครั้ง", "Try again")}</button></p> : query.data.items.length ? <div className="tracking-table-wrap"><table className="tracking-table"><thead><tr><th>Ticket</th><th>{t("หัวข้อ", "Subject")}</th><th>{t("ผู้แจ้ง", "Requester")}</th><th>{t("ผู้รับผิดชอบ IT", "IT assignee")}</th><th>{t("สถานะ", "Status")}</th><th>{t("วันที่แจ้ง", "Submitted on")}</th></tr></thead><tbody>{query.data.items.map((ticket) => <tr key={ticket.id} data-status={ticket.status} data-unread={trackingTicketIsUnread(departmentId, ticket, 'status') || trackingTicketIsUnread(departmentId, ticket, 'message')}><td><span className="tracking-ticket-id"><Link to={`/track/${departmentId}/${ticket.id}`} onClick={() => markTrackingTicketSeen(departmentId, ticket)}>{ticket.ticketNumber}</Link>{trackingTicketIsUnread(departmentId, ticket, 'status') && <span className="tracking-update"><span><Bell size={13} /><i /></span>Update</span>}{trackingTicketIsUnread(departmentId, ticket, 'message') && <span className="tracking-new-message"><span><MessageCircle size={13} /><i /></span>New Message</span>}</span>{reactionState.user && <TicketReactions ticketId={ticket.id} user={reactionState.user} reactions={reactionState.byTicket.get(ticket.id)} />}</td><td className="tracking-table-title"><Link to={`/track/${departmentId}/${ticket.id}`} onClick={() => markTrackingTicketSeen(departmentId, ticket)}>{ticket.title}</Link></td><td className="tracking-requester" title={ticket.requesterName}>{ticket.requesterName}</td><td>{ticket.assignee ? <TrackingAssignee departmentId={departmentId} assignee={ticket.assignee} /> : t('รอรับงาน', "Unassigned")}</td><td className="tracking-status-cell"><Status status={ticket.status} /></td><td><time>{date(ticket.createdAt, locale)}</time></td></tr>)}</tbody></table></div> : <p className="tracking-group-empty">{t("ไม่พบงาน", "No tickets found")}</p>}
             {query.data && query.data.total > query.data.pageSize && <footer className="tracking-pagination"><small>{t("หน้า", "Page")} {page} / {Math.ceil(query.data.total / query.data.pageSize)}</small><Button variant="outline" disabled={page === 1} onClick={() => setPages((old) => ({ ...old, [item.key]: page - 1 }))}>{t("ก่อนหน้า", "Previous")}</Button><Button variant="outline" disabled={page * query.data.pageSize >= query.data.total} onClick={() => setPages((old) => ({ ...old, [item.key]: page + 1 }))}>{t("ถัดไป", "Next")}</Button></footer>}
           </section>;
         })}
@@ -203,9 +206,11 @@ function TaskList({ departmentId }: { departmentId: string }) {
 function TaskDetail({
   departmentId,
   ticketId,
+  accountId,
 }: {
   departmentId: string;
   ticketId: string;
+  accountId?: string;
 }) {
   const { t, locale, language } = usePublicLanguage();
   const query = useQuery({
@@ -214,6 +219,7 @@ function TaskDetail({
       trackingRequest<TrackingDetail>(`${departmentId}/tickets/${ticketId}`),
     refetchInterval: 10_000,
   });
+  const reactionState = useTicketReactions(departmentId, [ticketId]);
   if (query.isPending)
     return <p className="tracking-empty">{t("กำลังโหลดรายละเอียด…", "Loading ticket details…")}</p>;
   if (query.isError)
@@ -230,12 +236,13 @@ function TaskDetail({
         <div className="tracking-task-top">
           <span className="tracking-ticket-number">
             <strong>{item.ticketNumber}</strong>
-            <CopyTicketNumberButton ticketNumber={item.ticketNumber} />
+            <Status status={item.status} />
           </span>
-          <Status status={item.status} />
+          <CopyTicketNumberButton ticketNumber={item.ticketNumber} />
         </div>
         <h2>{item.title}</h2>
-        {item.approvalStatus && item.approvalStatus !== 'NOT_REQUIRED' && <p role="status">{t("การอนุมัติ:", "Approval:")} {({ PENDING: t('รอหัวหน้าอนุมัติ', "Waiting for manager approval"), EVIDENCE_PENDING: t('รอ IT ตรวจหลักฐาน', "Waiting for IT to review evidence"), APPROVED: t('อนุมัติแล้ว', "Approved"), REJECTED: t('ไม่อนุมัติ', "Rejected"), NEEDS_INFO: t('ขอข้อมูลเพิ่มเติม — กรุณาส่งรายละเอียดในแชท', "More information needed. Please send details in the chat.") } as Record<string, string>)[item.approvalStatus]}</p>}
+        {item.approvalStatus && item.approvalStatus !== 'NOT_REQUIRED' && <p role="status" className="tracking-approval" data-status={item.approvalStatus}>{t("การอนุมัติ:", "Approval:")} {({ PENDING: t('รอหัวหน้าอนุมัติ', "Waiting for manager approval"), EVIDENCE_PENDING: t('รอ IT ตรวจหลักฐาน', "Waiting for IT to review evidence"), APPROVED: t('อนุมัติแล้ว', "Approved"), REJECTED: t('ไม่อนุมัติ', "Rejected"), NEEDS_INFO: t('ขอข้อมูลเพิ่มเติม — กรุณาส่งรายละเอียดในแชท', "More information needed. Please send details in the chat.") } as Record<string, string>)[item.approvalStatus]}</p>}
+        {reactionState.user && <TicketReactions ticketId={ticketId} user={reactionState.user} reactions={reactionState.byTicket.get(ticketId)} />}
         <p className="tracking-category">{item.categorySegments?.map((category) => localizedCategory(category, language)).join(' / ') || item.categoryPath}</p>
         <dl>
           <div>
@@ -323,6 +330,7 @@ function TaskDetail({
         key={ticketId}
         departmentId={departmentId}
         ticketId={ticketId}
+        accountId={accountId}
       />
     </div>
   );
@@ -331,6 +339,9 @@ function TaskDetail({
 export default function TrackingPage() {
   const { t } = usePublicLanguage();
   const { departmentId, ticketId } = useParams();
+  const [params] = useSearchParams();
+  const session = useUserSession();
+  const selectedDepartment = departmentId ?? (params.has('choose') ? undefined : session.data?.user?.departmentId);
   const navigate = useNavigate();
   return (
     <div className="tracking-page">
@@ -350,20 +361,24 @@ export default function TrackingPage() {
               : t('งานแจ้งปัญหาของแผนกคุณ', "Tickets reported by your department")}
           </p>
         </div>
+        <div className="tracking-header-actions">
+        {session.data?.user && <Button asChild variant="ghost"><Link to="/user/profile">{t("โปรไฟล์ของฉัน", "My profile")}</Link></Button>}
         <Button asChild variant="outline">
           <Link to="/report">{t("แจ้งปัญหาใหม่", "Report a new issue")}</Link>
         </Button>
+        </div>
       </div>
-      {!departmentId ? (
+      {!selectedDepartment ? (
         <DepartmentPicker onChoose={(id) => navigate(`/track/${id}`)} />
       ) : ticketId ? (
       <TaskDetail
           key={ticketId}
-          departmentId={departmentId}
+          departmentId={selectedDepartment}
           ticketId={ticketId}
+          accountId={session.data?.user?.id}
         />
       ) : (
-        <TaskList key={departmentId} departmentId={departmentId} />
+        <TaskList key={selectedDepartment} departmentId={selectedDepartment} />
       )}
     </div>
   );

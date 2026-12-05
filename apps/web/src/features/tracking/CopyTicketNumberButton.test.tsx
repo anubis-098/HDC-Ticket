@@ -11,7 +11,7 @@ describe('tracking ticket number copy button', () => {
     });
 
     render(<CopyTicketNumberButton ticketNumber="CJL-000123" />);
-    fireEvent.click(screen.getByRole('button', { name: 'คัดลอกเลข Ticket CJL-000123' }));
+    fireEvent.click(screen.getByRole('button', { name: 'คัดลอกหมายเลข Ticket CJL-000123' }));
 
     expect(writeText).toHaveBeenCalledWith('CJL-000123');
     expect(await screen.findByText('คัดลอกแล้ว')).toBeInTheDocument();

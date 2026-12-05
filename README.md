@@ -159,3 +159,7 @@ docker compose up -d --no-build --no-deps --wait api nginx
 ```
 
 Existing Ticket users will sign in again after switching. Ticket keeps its PostgreSQL account references for assignments and history.
+
+### Employee profiles and reactions
+
+The User role shown in Ticket uses the existing `DEPARTMENT` account scope. An Administrator can create it from Ticket or Data Center. IT Support can create User accounts from Ticket after updating the Data Center backend. Docker Compose applies Ticket database migrations before starting the API. User and Administrator accounts can sign in at `/user/profile` with a separate seven-day session. Signed-in users can react to tickets in their assigned department.

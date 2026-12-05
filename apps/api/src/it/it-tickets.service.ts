@@ -338,10 +338,9 @@ export class ItTicketsService {
     return { period: periodInput, points };
   }
 
-  async list(
+  private listFilter(
     statusInput: unknown,
     searchInput: unknown,
-    pageInput: unknown,
     user: Actor,
     filters: { sort?: unknown; departmentId?: unknown; assigneeId?: unknown; priority?: unknown } = {},
   ) {
@@ -355,9 +354,6 @@ export class ItTicketsService {
     const search = searchInput === undefined ? '' : searchInput;
     if (typeof search !== 'string' || search.length > 120)
       throw new BadRequestException('คำค้นหาไม่ถูกต้อง');
-    const page = pageInput === undefined ? 1 : Number(pageInput);
-    if (!Number.isInteger(page) || page < 1 || page > 10000)
-      throw new BadRequestException('หน้าไม่ถูกต้อง');
     const sort = filters.sort === undefined || filters.sort === '' ? 'newest' : filters.sort;
     if (sort !== 'newest' && sort !== 'oldest') throw new BadRequestException('รูปแบบการเรียงไม่ถูกต้อง');
     const departmentId = filters.departmentId === '' ? undefined : filters.departmentId;
@@ -388,12 +384,82 @@ export class ItTicketsService {
           }
         : {}),
     };
+    return { where, direction: sort === 'oldest' ? 'asc' as const : 'desc' as const };
+  }
+
+  async exportCsv(
+    status: unknown, search: unknown, user: Actor,
+    filters: { sort?: unknown; departmentId?: unknown; assigneeId?: unknown; priority?: unknown },
+  ) {
+    const { where, direction } = this.listFilter(status, search, user, filters);
+    const batchSize = 250;
+    const load = (after?: { id: string; createdAt: Date }) => {
+      const comparison = direction === 'asc' ? 'gt' : 'lt';
+      return this.prisma.ticket.findMany({
+        where: after ? { AND: [where, { OR: [
+          { createdAt: { [comparison]: after.createdAt } },
+          { createdAt: after.createdAt, id: { [comparison]: after.id } },
+        ] }] } : where,
+        orderBy: [{ createdAt: direction }, { id: direction }],
+        take: batchSize,
+        select: {
+          id: true, ticketNumber: true, title: true, description: true, status: true,
+          requesterName: true, approvalStatus: true, pendingReason: true, resolution: true,
+          createdAt: true, resolvedAt: true, closedAt: true,
+          category: { select: { name: true } },
+          assignee: { select: { fullName: true } },
+          department: { select: {
+            name: true,
+            businessUnit: { select: { name: true, site: { select: { name: true } } } },
+          } },
+        },
+      });
+    };
+    const first = await load();
+    const row = (values: (string | null | undefined)[]) => values.map((value) => {
+      const text = value ?? '';
+      const safe = /^[\s\uFEFF]*[=+\-@]|^[\t\r\n]/u.test(text) ? "'" + text : text;
+      return '"' + safe.replace(/"/g, '""') + '"';
+    }).join(',') + '\r\n';
+    return (async function* () {
+      yield '\uFEFF' + row([
+        'Ticket', 'Subject', 'Description', 'Status', 'Approval status', 'Site', 'Business unit', 'Department',
+        'Category', 'Requester', 'Assignee', 'Created at (UTC)', 'Resolved at (UTC)', 'Closed at (UTC)',
+        'Pending reason', 'Resolution',
+      ]);
+      let batch = first;
+      while (batch.length) {
+        for (const ticket of batch) {
+          const { department } = ticket;
+          yield row([
+            ticket.ticketNumber, ticket.title, ticket.description, ticket.status, ticket.approvalStatus,
+            department.businessUnit.site.name, department.businessUnit.name, department.name,
+            ticket.category.name, ticket.requesterName, ticket.assignee?.fullName,
+            ticket.createdAt.toISOString(), ticket.resolvedAt?.toISOString(), ticket.closedAt?.toISOString(),
+            ticket.pendingReason, ticket.resolution,
+          ]);
+        }
+        const last = batch.at(-1);
+        if (batch.length < batchSize || !last) break;
+        batch = await load(last);
+      }
+    })();
+  }
+
+  async list(
+    statusInput: unknown, searchInput: unknown, pageInput: unknown, user: Actor,
+    filters: { sort?: unknown; departmentId?: unknown; assigneeId?: unknown; priority?: unknown } = {},
+  ) {
+    const { where, direction } = this.listFilter(statusInput, searchInput, user, filters);
+    const page = pageInput === undefined ? 1 : Number(pageInput);
+    if (!Number.isInteger(page) || page < 1 || page > 10000)
+      throw new BadRequestException('หน้าไม่ถูกต้อง');
     const [items, total] = await this.prisma.$transaction([
       this.prisma.ticket.findMany({
         where,
         take: 20,
         skip: (page - 1) * 20,
-        orderBy: { createdAt: sort === 'oldest' ? 'asc' : 'desc' },
+        orderBy: [{ createdAt: direction }, { id: direction }],
         include: {
           ...ticketInclude,
           events: {
@@ -456,6 +522,11 @@ export class ItTicketsService {
         },
         attachments: {
           select: { id: true, fileName: true, mime: true, size: true },
+        },
+        reactions: {
+          where: { user: { isActive: true } },
+          orderBy: { userId: 'asc' },
+          select: { kind: true, user: { select: { id: true, fullName: true, avatarId: true } } },
         },
       },
     });

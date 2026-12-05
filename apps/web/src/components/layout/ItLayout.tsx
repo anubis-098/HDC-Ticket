@@ -109,7 +109,7 @@ export default function ItLayout() {
           <NavLink to="/it/state" className="it-nav-link">
             <ChartNoAxesColumn size={19} aria-hidden="true" /> State
           </NavLink>
-          {['ADMIN', 'MANAGER'].includes(identity.data.user.role) && (
+          {['ADMIN', 'MANAGER', 'SUPPORT'].includes(identity.data.user.role) && (
             <NavLink
               to="/it/accounts"
               className={({ isActive }) =>

@@ -59,6 +59,7 @@ export const router = createBrowserRouter([
     Component: PublicLayout,
     children: [
       { index: true, Component: LandingPage },
+      { path: 'user/profile', lazy: async () => ({ Component: (await import('@/pages/UserProfilePage')).default }) },
       ...['track', 'track/:departmentId', 'track/:departmentId/:ticketId'].map((path) => ({
         path,
         lazy: async () => ({ Component: (await import('@/pages/TrackingPage')).default }),

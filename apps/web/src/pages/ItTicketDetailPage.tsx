@@ -3,7 +3,8 @@ import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { ArrowLeft, FileText, Paperclip, Save, LoaderCircle } from 'lucide-react';
 import { Link, useParams, useNavigate } from 'react-router-dom';
 import { Button } from '@/components/ui/button';
-import { staff, ticket, me, request } from '@/features/it/api';
+import { staff, ticket, me, request, imageUrl } from '@/features/it/api';
+import { TicketReactions } from '@/features/tracking/TicketReactions';
 import ItTeamChat from '@/features/it/ItTeamChat';
 import { StatusBadge } from '@/features/it/StatusBadge';
 import { type ItStatus, type ItTicket } from '@/features/it/types';
@@ -28,7 +29,7 @@ export default function ItTicketDetailPage() {
   const identity = useQuery({ queryKey: ['it-me'], queryFn: me });
   const isAdmin = identity.data?.user.role === 'ADMIN';
   const canManage = identity.data?.user.role === 'ADMIN' || identity.data?.user.role === 'SUPPORT';
-  const detail = useQuery({ queryKey: ['it', 'ticket', id], queryFn: () => ticket(id), enabled: Boolean(id) });
+  const detail = useQuery({ queryKey: ['it', 'ticket', id], queryFn: () => ticket(id), enabled: Boolean(id), refetchInterval: 15_000 });
   const staffList = useQuery({ queryKey: ['it', 'staff'], queryFn: staff, enabled: canManage });
   const [assignee, setAssignee] = useState<string | null>(null);
   const [selected, setSelected] = useState<ItStatus | null>(null);
@@ -62,7 +63,7 @@ export default function ItTicketDetailPage() {
           ? { status: target, assigneeId, ...(target === 'PENDING' ? { reason } : {}), ...(requiresResult ? { resolution: result } : {}) }
           : { assigneeId }),
       });
-      queryClient.setQueryData(['it', 'ticket', id], updated);
+      queryClient.setQueryData<ItTicket>(['it', 'ticket', id], (current) => ({ ...current, ...updated }));
       await Promise.all([
         queryClient.invalidateQueries({ queryKey: ['it', 'tickets'] }),
         queryClient.invalidateQueries({ queryKey: ['it', 'dashboard'] }),
@@ -90,6 +91,7 @@ export default function ItTicketDetailPage() {
               <div className="ticket-slip-badges"><StatusBadge status={item.status} /></div>
             </header>
             <h2 className="ticket-slip-title">{item.title}</h2>
+            <TicketReactions ticketId={id} reactions={item.reactions} avatarUrl={imageUrl} />
             {item.approvalStatus && item.approvalStatus !== 'NOT_REQUIRED' && <section style={{ padding: 14, background: '#fff6da', borderRadius: 8 }}><strong>{approvalLabels[item.approvalStatus]}</strong><p>หัวหน้างาน: {item.approverEmail}</p><Link to="/it/approvals">เปิดรายการ Approve</Link></section>}
             <dl className="ticket-slip-fields">
               <div><dt>ผู้แจ้ง</dt><dd>{item.requesterName}</dd></div>

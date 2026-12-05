@@ -3,6 +3,91 @@
   margin: 0 auto;
   padding: 16px 0 24px;
 }
+.tracking-header-actions,
+.user-profile-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+.ticket-reactions {
+  display: flex;
+  align-items: center;
+  gap: 3px;
+  position: relative;
+  inline-size: 200px;
+  block-size: 28px;
+  margin-block: 5px;
+}
+.ticket-reaction-control {
+  display: grid;
+  place-items: center;
+  flex: 0 0 26px;
+  height: 28px;
+  border: 1px solid #dbe8f5;
+  border-radius: 9px;
+  color: #28628f;
+  background: #f4f9fe;
+  cursor: pointer;
+}
+.ticket-reaction-control:hover,
+.ticket-reaction-control[data-own='true'] { background: #e0effe; border-color: #a8cff0; }
+.ticket-reaction-popup {
+  position: fixed;
+  z-index: 100;
+  width: min(240px, calc(100vw - 24px));
+  max-height: min(190px, calc(50vh - 12px));
+  overflow: auto;
+  padding: 6px;
+  border: 1px solid #dbe8f5;
+  border-radius: 12px;
+  background: white;
+  box-shadow: 0 8px 26px #0d2c5626;
+}
+.ticket-reaction-menu {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  gap: 3px;
+}
+.ticket-reaction-menu button {
+  width: 25px;
+  height: 25px;
+  border-radius: 6px;
+  font-size: 16px;
+  cursor: pointer;
+}
+.ticket-reaction-menu button:hover,
+.ticket-reaction-menu button[aria-pressed='true'] { background: #e6f1fc; }
+.ticket-reaction-people { margin: 0; padding: 0; list-style: none; }
+.ticket-reaction-people li {
+  display: grid;
+  grid-template-columns: 28px minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 8px;
+  padding: 4px;
+  color: #33485b;
+  font-size: 13px;
+  overflow-wrap: anywhere;
+}
+.ticket-reaction-avatar {
+  display: grid;
+  place-items: center;
+  width: 28px;
+  height: 28px;
+  border-radius: 50%;
+  overflow: hidden;
+  color: #28628f;
+  background: #e0effe;
+  font-weight: 700;
+}
+.ticket-reaction-avatar img { width: 100%; height: 100%; object-fit: cover; }
+.ticket-reaction-error {
+  position: absolute;
+  top: 100%;
+  left: 0;
+  background: white;
+  color: #a21b32;
+}
 .tracking-page span.priority-badge {
   min-height: 0;
   padding: 0;
@@ -342,8 +427,16 @@
   padding: 16px;
   min-width: 0;
 }
-.tracking-ticket-number { display: inline-flex; align-items: center; gap: 6px; }
-.tracking-copy-ticket { min-height: 30px; padding: 5px 9px; gap: 5px; color: #40596d; font-size: 12px; }
+.tracking-approval {
+  padding: 8px 12px;
+  border-radius: 8px;
+  font-size: 13px;
+  font-weight: 650;
+}
+.tracking-approval[data-status='PENDING'] { background: #fef3c7; color: #783b08; }
+.tracking-approval[data-status='APPROVED'] { background: #dcfce7; color: #166534; }
+.tracking-ticket-number { display: inline-flex; flex-wrap: wrap; align-items: center; gap: 6px; }
+.tracking-copy-ticket { margin-inline-start: auto; min-height: 30px; padding: 5px 9px; gap: 5px; color: #40596d; font-size: 12px; }
 .tracking-chat .profile-name-trigger,
 .tracking-chat .profile-name-trigger:hover {
   text-decoration: none;

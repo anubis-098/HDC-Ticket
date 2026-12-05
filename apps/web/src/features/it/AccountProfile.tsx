@@ -10,10 +10,12 @@ export function Avatar({
   user,
   nameOnly = false,
   avatarUrl,
+  coverUrl,
 }: {
   user: ItUser;
   nameOnly?: boolean;
   avatarUrl?: string;
+  coverUrl?: string;
 }) {
   const [hoverStyle, setHoverStyle] = useState<React.CSSProperties>({});
   const [open, setOpen] = useState(false);
@@ -133,7 +135,7 @@ export function Avatar({
             onMouseEnter={cancelClose}
             onMouseLeave={scheduleClose}
           >
-            <span className="profile-hover-cover" />
+            <span className="profile-hover-cover" style={coverUrl ? { backgroundImage: `url("${coverUrl}")`, backgroundSize: 'cover', backgroundPosition: 'center' } : undefined} />
             <span className="profile-hover-avatar">
               <span className="account-avatar account-avatar-large">
                 {src ? (
@@ -153,6 +155,7 @@ export function Avatar({
             {user.email && (
               <span className="profile-hover-detail">{user.email}</span>
             )}
+            {user.profileBio && <span className="profile-hover-detail">{user.profileBio}</span>}
           </span>,
           document.body,
         )}

@@ -549,6 +549,14 @@
 }
 
 .profile-page { max-width: 1050px; margin: 0 auto; }
+.user-profile-actions { display: flex; gap: 8px; flex-wrap: wrap; margin-top: 8px; }
+.profile-panel textarea {
+  width: 100%;
+  padding: 9px 11px;
+  border: 1px solid #cbd9e6;
+  border-radius: 8px;
+  resize: vertical;
+}
 .profile-page-heading { margin-bottom: 16px; }
 .profile-page-heading h1 { margin: 3px 0 0; font-size: 28px; color: #17324d; }
 .profile-page-heading p { margin: 3px 0 0; color: #718198; font-size: 14px; }
@@ -652,3 +660,14 @@
 .account-email-notifications { display: inline-flex; align-items: center; gap: .45rem; white-space: nowrap; }
 .account-email-notifications input { inline-size: 1rem; block-size: 1rem; accent-color: var(--primary); }
 .account-email-notifications input:focus-visible { outline: 2px solid var(--primary); outline-offset: 2px; }
+.user-profile-actions .user-profile-sign-out {
+  border: 1px solid #fecdd3;
+  background: #fff1f2;
+  color: #9f1239;
+}
+
+.user-profile-actions .user-profile-sign-out:hover:enabled {
+  border-color: #fda4af;
+  background: #ffe4e6;
+  color: #881337;
+}

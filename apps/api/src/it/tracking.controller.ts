@@ -1,4 +1,4 @@
-import { effective } from './it-accounts.service';
+import { chatProfileFields, effective } from './it-accounts.service';
 import {
   BadRequestException,
   Body,
@@ -20,18 +20,23 @@ import type { IncomingMessage, ServerResponse } from 'node:http';
 import { PrismaService } from '../prisma/prisma.service';
 import { ItTicketsService } from './it-tickets.service';
 import { ItLiveService } from './it-live.service';
+import { ItAuthService } from './it-auth.service';
 import { SubmissionLimiter } from '../public-tickets/submission-limiter';
 import { checkPublicRequest } from '../public-tickets/public-tickets.controller';
 
 const uuid = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
-@Controller('tracking/:departmentId')
+const trackingPath = 'tracking/:departmentId';
+const messagePath = 'tickets/:ticketId/messages';
+
+@Controller()
 export class TrackingController {
   constructor(
     private readonly db: PrismaService,
     private readonly tickets: ItTicketsService,
     private readonly live: ItLiveService,
     private readonly limiter: SubmissionLimiter,
+    private readonly auth: ItAuthService,
   ) {}
 
   private async department(id: string) {
@@ -62,7 +67,7 @@ export class TrackingController {
       throw new NotFoundException('ไม่พบงานในแผนกนี้');
   }
 
-  @Get('summary')
+  @Get(`${trackingPath}/summary`)
   @Header('Cache-Control', 'no-store')
   async summary(@Param('departmentId') departmentId: string) {
     const department = await this.department(departmentId);
@@ -80,7 +85,7 @@ export class TrackingController {
     return { department, total, completed, remaining: total - completed };
   }
 
-  @Get('tickets')
+  @Get(`${trackingPath}/tickets`)
   @Header('Cache-Control', 'no-store')
   async list(
     @Param('departmentId') departmentId: string,
@@ -153,7 +158,7 @@ export class TrackingController {
     };
   }
 
-  @Get('staff/:staffId/avatar')
+  @Get(`${trackingPath}/staff/:staffId/avatar`)
   @Header('Cache-Control', 'private, max-age=60')
   async staffAvatar(
     @Param('departmentId') departmentId: string,
@@ -178,7 +183,7 @@ export class TrackingController {
     response.end(Buffer.from(user.avatar.data));
   }
 
-  @Get('tickets/:ticketId')
+  @Get(`${trackingPath}/tickets/:ticketId`)
   @Header('Cache-Control', 'no-store')
   async detail(
     @Param('departmentId') departmentId: string,
@@ -219,7 +224,7 @@ export class TrackingController {
     };
   }
 
-  @Post('tickets/:ticketId/presence')
+  @Post(`${trackingPath}/tickets/:ticketId/presence`)
   @Header('Cache-Control', 'no-store')
   async presence(
     @Param('departmentId') departmentId: string,
@@ -240,7 +245,7 @@ export class TrackingController {
     return { staffOnline: staff, guestsOnline: this.live.guestCount(ticketId) };
   }
 
-  @Get('tickets/:ticketId/events')
+  @Get(`${trackingPath}/tickets/:ticketId/events`)
   async events(
     @Param('departmentId') departmentId: string,
     @Param('ticketId') ticketId: string,
@@ -256,7 +261,7 @@ export class TrackingController {
     this.live.subscribe('guest', `@tracking:${ticketId}`, response);
   }
 
-  @Get('tickets/:ticketId/messages')
+  @Get(`${trackingPath}/${messagePath}`)
   @Header('Cache-Control', 'no-store')
   async messages(
     @Param('departmentId') departmentId: string,
@@ -307,7 +312,11 @@ export class TrackingController {
         where,
         take: 51,
         orderBy: [{ createdAt: 'desc' }, { id: 'desc' }],
-        select: { id: true, senderName: true, message: true, createdAt: true, attachment: { select: { id: true, mime: true, fileName: true } } },
+        select: {
+          id: true, senderName: true, message: true, createdAt: true,
+          sender: { select: chatProfileFields },
+          attachment: { select: { id: true, mime: true, fileName: true } },
+        },
       }),
     ]);
     const merged = [
@@ -324,7 +333,14 @@ export class TrackingController {
         isStaff: m.user.role !== 'DEPARTMENT',
         image: m.image,
       })),
-      ...guests.map(({ attachment, ...m }) => ({ ...m, isStaff: false, image: attachment })),
+      ...guests.map(({ attachment, sender, ...m }) => ({
+        ...m, isStaff: false, image: attachment,
+        sender: sender?.isActive ? {
+          id: sender.id, fullName: m.senderName, role: sender.role,
+          avatarId: sender.avatarId, coverId: sender.coverId, profileBio: sender.profileBio,
+          presence: effective(sender).presence,
+        } : null,
+      })),
     ].sort(
       (a, b) =>
         b.createdAt.getTime() - a.createdAt.getTime() ||
@@ -343,7 +359,7 @@ export class TrackingController {
     };
   }
 
-  @Post('tickets/:ticketId/messages')
+  @Post(`${trackingPath}/${messagePath}`)
   @Header('Cache-Control', 'no-store')
   async send(
     @Param('departmentId') departmentId: string,
@@ -352,6 +368,23 @@ export class TrackingController {
     @Body() body: unknown,
   ) {
     const ip = checkPublicRequest(request, 'application/json');
+    return this.saveMessage(departmentId, ticketId, ip, body);
+  }
+
+  @Post(`user/${trackingPath}/${messagePath}`)
+  @Header('Cache-Control', 'no-store')
+  async sendAsUser(
+    @Param('departmentId') departmentId: string,
+    @Param('ticketId') ticketId: string,
+    @Req() request: IncomingMessage,
+    @Body() body: unknown,
+  ) {
+    const ip = checkPublicRequest(request, 'application/json');
+    const { user } = await this.auth.requireUser(request, true);
+    return this.saveMessage(departmentId, ticketId, ip, body, user);
+  }
+
+  private async saveMessage(departmentId: string, ticketId: string, ip: string, body: unknown, account?: { id: string; fullName: string }) {
     await this.room(departmentId, ticketId);
     const input = body as {
       senderName?: unknown;
@@ -359,11 +392,12 @@ export class TrackingController {
       requestId?: unknown;
       attachmentId?: unknown;
     } | null;
+    const senderName = account?.fullName ?? input?.senderName;
     if (
       !input ||
-      typeof input.senderName !== 'string' ||
-      !input.senderName.trim() ||
-      input.senderName.trim().length > 120 ||
+      typeof senderName !== 'string' ||
+      !senderName.trim() ||
+      senderName.trim().length > 120 ||
       typeof input.message !== 'string' ||
       (!input.message.trim() && !input.attachmentId) ||
       input.message.trim().length > 1000 ||
@@ -382,7 +416,8 @@ export class TrackingController {
     const data = {
       ticketId,
       requestId: input.requestId,
-      senderName: input.senderName.trim(),
+      senderName: senderName.trim(),
+      senderId: account?.id ?? null,
       message: input.message.trim(),
       attachmentId,
     };
@@ -392,6 +427,7 @@ export class TrackingController {
     });
     if (
       saved.ticketId !== ticketId ||
+      saved.senderId !== data.senderId ||
       saved.senderName !== data.senderName ||
       saved.message !== data.message ||
       saved.attachmentId !== data.attachmentId
@@ -401,7 +437,32 @@ export class TrackingController {
     return { id: saved.id, createdAt: saved.createdAt };
   }
 
-  @Post('tickets/:ticketId/chat-attachments')
+  @Get(`${trackingPath}/tickets/:ticketId/senders/:senderId/:kind`)
+  @Header('Cache-Control', 'private, no-store')
+  async senderImage(
+    @Param('departmentId') departmentId: string,
+    @Param('ticketId') ticketId: string,
+    @Param('senderId') senderId: string,
+    @Param('kind') kind: string,
+    @Res() response: ServerResponse,
+  ) {
+    await this.room(departmentId, ticketId);
+    if (!uuid.test(senderId) || (kind !== 'avatar' && kind !== 'cover')) throw new NotFoundException();
+    const sender = await this.db.itUser.findFirst({
+      where: { id: senderId, isActive: true, guestMessages: { some: { ticketId } } },
+      select: {
+        avatar: { select: { data: true, mime: true } },
+        cover: { select: { data: true, mime: true } },
+      },
+    });
+    const image = sender?.[kind];
+    if (!image || !['image/jpeg', 'image/png', 'image/webp'].includes(image.mime)) throw new NotFoundException();
+    response.setHeader('X-Content-Type-Options', 'nosniff');
+    response.setHeader('Content-Type', image.mime);
+    response.end(Buffer.from(image.data));
+  }
+
+  @Post(`${trackingPath}/tickets/:ticketId/chat-attachments`)
   @UseInterceptors(FileInterceptor('file', { limits: { fileSize: 20 * 1024 * 1024, files: 1, fields: 0 } }))
   async uploadChatAttachment(
     @Param('departmentId') departmentId: string,
@@ -421,7 +482,7 @@ export class TrackingController {
     });
   }
 
-  @Get('tickets/:ticketId/files/:id')
+  @Get(`${trackingPath}/tickets/:ticketId/files/:id`)
   async file(
     @Param('departmentId') departmentId: string,
     @Param('ticketId') ticketId: string,

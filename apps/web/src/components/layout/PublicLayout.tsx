@@ -5,7 +5,11 @@ import { Button } from '@/components/ui/button';
 import { landingCopy, PublicLanguageContext, publicLanguageKey, readPublicLanguage, type PublicLanguage } from '@/app/public-language';
 
 export function PublicLayout() {
-  const isLanding = useLocation().pathname === '/';
+  const { pathname } = useLocation();
+  const isLanding = pathname === '/';
+  const isUserProfile = /^\/user\/profile\/?$/i.test(pathname);
+  const isStaffLogin = /^\/it\/login\/?$/i.test(pathname);
+  const isTracking = /^\/track(?:\/|$)/i.test(pathname);
   const [language, setLanguage] = useState(readPublicLanguage);
   const copy = landingCopy[language];
 
@@ -40,11 +44,17 @@ export function PublicLayout() {
           <span className="brand-title">Help desk</span>
         </Link>
         <div className="site-header-actions">
+          <Button asChild variant="ghost" className="site-user-link">
+            <Link to="/user/profile">
+              <span>{language === 'en' ? 'For users' : 'สำหรับผู้ใช้งาน'}</span>
+              <ArrowUpRight size={18} aria-hidden="true" />
+            </Link>
+          </Button>
           <Button asChild variant="ghost" className="site-staff-link">
             <Link to="/it/login">
               <span>
                 {copy.staff}{' '}
-                {!isLanding && (
+                {!isLanding && !isUserProfile && !isStaffLogin && !isTracking && (
                   <span className="desktop-label">| เข้าสู่ระบบ</span>
                 )}
               </span>

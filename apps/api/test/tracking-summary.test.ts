@@ -20,7 +20,7 @@ it('counts total, completed and remaining tickets for the selected department', 
     },
     ticket: { groupBy },
   };
-  const controller = new TrackingController(db as never, {} as never, {} as never, {} as never);
+  const controller = new TrackingController(db as never, {} as never, {} as never, {} as never, {} as never);
   await expect(controller.summary(id)).resolves.toEqual({
     department: { id, name: 'Inventory', unit: 'Fresh Food', site: 'CDC' },
     total: 12, completed: 7, remaining: 5,

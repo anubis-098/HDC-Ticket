@@ -10,6 +10,7 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 import { TrackingChat } from './TrackingChat';
 import { playChatSound } from '@/features/chat/sound';
 import { trackingRequest } from './api';
+import { userRequest } from './user-api';
 
 vi.mock('@/features/chat/sound', () => ({
   playChatSound: vi.fn(),
@@ -21,6 +22,7 @@ vi.mock('./api', () => ({
   trackingAvatar: (departmentId: string, staffId: string) =>
     '/api/v1/tracking/' + departmentId + '/staff/' + staffId + '/avatar',
 }));
+vi.mock('./user-api', () => ({ userRequest: vi.fn() }));
 afterEach(() => {
   vi.clearAllMocks();
   vi.unstubAllGlobals();
@@ -106,7 +108,29 @@ describe('user case chat sound', () => {
   });
 });
 
-it('opens the IT profile from the sender name using the public avatar URL', async () => {
+it('sends a signed-in message without a sender field', async () => {
+  vi.mocked(trackingRequest).mockImplementation(async (path) => path.endsWith('/presence')
+    ? { staffOnline: 1, guestsOnline: 1 } as never
+    : { messages: [], next: null } as never);
+  vi.mocked(userRequest).mockResolvedValue({ id: 'own' });
+  const client = new QueryClient();
+  const view = render(
+    <QueryClientProvider client={client}>
+      <TrackingChat departmentId="dep" ticketId="ticket" accountId="user" />
+    </QueryClientProvider>,
+  );
+  expect(screen.queryByLabelText('ชื่อผู้ส่ง')).not.toBeInTheDocument();
+  fireEvent.change(screen.getByLabelText('ข้อความถึง IT'), { target: { value: 'ขอบคุณ' } });
+  fireEvent.click(screen.getByRole('button', { name: 'ส่งข้อความ' }));
+  await waitFor(() => expect(userRequest).toHaveBeenCalledTimes(1));
+  const [path, request] = vi.mocked(userRequest).mock.calls[0];
+  expect(path).toBe('/tracking/dep/tickets/ticket/messages');
+  expect(JSON.parse(String(request?.body))).toEqual({ message: 'ขอบคุณ', requestId: expect.any(String) });
+  view.unmount();
+  client.clear();
+});
+
+it('opens IT and department user profiles with their scoped avatar URLs', async () => {
   vi.mocked(trackingRequest).mockImplementation(async (path) => {
     if (path.endsWith('/presence'))
       return { staffOnline: 1, guestsOnline: 1 } as never;
@@ -126,6 +150,21 @@ it('opens the IT profile from the sender name using the public avatar URL', asyn
             role: 'SUPPORT',
             avatarId: 'avatar',
             presence: 'ONLINE',
+          },
+        },
+        {
+          id: 'department-message',
+          senderName: 'Department Profile',
+          message: 'Hello IT',
+          createdAt: '2026-10-28T10:01:00Z',
+          isStaff: false,
+          image: null,
+          sender: {
+            id: 'user-1',
+            fullName: 'Department Profile',
+            role: 'DEPARTMENT',
+            avatarId: 'user-avatar',
+            profileBio: 'Warehouse team',
           },
         },
       ],
@@ -155,6 +194,11 @@ it('opens the IT profile from the sender name using the public avatar URL', asyn
   expect(screen.queryByRole('tooltip')).not.toBeInTheDocument();
   fireEvent.click(name);
   expect(screen.getByRole('tooltip')).toBeInTheDocument();
+  fireEvent.keyDown(document, { key: 'Escape' });
+  fireEvent.mouseEnter(screen.getByRole('button', { name: 'Department Profile' }));
+  const userCard = screen.getByRole('tooltip');
+  expect(userCard).toHaveTextContent('Warehouse team');
+  expect(userCard.querySelector('img')).toHaveAttribute('src', '/api/v1/tracking/dep/tickets/ticket/senders/user-1/avatar');
   view.unmount();
   client.clear();
 });

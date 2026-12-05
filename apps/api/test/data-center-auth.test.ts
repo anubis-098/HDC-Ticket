@@ -56,4 +56,19 @@ it('uses the Data Center password and invalidates the previous Ticket session af
   await expect(auth.login({ username: account.username, password: oldPassword }, 'test')).rejects.toBeInstanceOf(UnauthorizedException);
   const updated = await auth.login({ username: account.username, password }, 'test');
   expect(updated.user).toMatchObject({ id: original.user.id, fullName: 'Edited name' });
+  await expect(auth.login({ username: account.username, password }, 'test', true)).rejects.toBeInstanceOf(UnauthorizedException);
+  account = { ...account, role: 'DEPARTMENT', revision: 3 };
+  const userLogin = await auth.login({ username: account.username, password }, 'test', true);
+  const claims = JSON.parse(Buffer.from(userLogin.token.split('.')[1], 'base64url').toString());
+  expect(claims.exp - claims.iat).toBe(7 * 24 * 60 * 60);
+  expect(auth.cookie(userLogin.token, true)).toContain('Max-Age=604800');
+  await expect(auth.requireUser(request(userLogin.token))).rejects.toBeInstanceOf(UnauthorizedException);
+  const userRequest = { headers: { cookie: 'cjl_user_session=' + userLogin.token } } as IncomingMessage;
+  await expect(auth.requireUser(userRequest, true)).resolves.toMatchObject({ user: { role: 'DEPARTMENT' } });
+
+  account = { ...account, role: 'ADMIN', revision: 4 };
+  const adminLogin = await auth.login({ username: account.username, password }, 'test', true);
+  const adminRequest = { headers: { cookie: 'cjl_user_session=' + adminLogin.token } } as IncomingMessage;
+  await expect(auth.requireUser(adminRequest, true)).resolves.toMatchObject({ user: { role: 'ADMIN' } });
+  await expect(auth.requireUser(request(adminLogin.token))).rejects.toBeInstanceOf(UnauthorizedException);
 });

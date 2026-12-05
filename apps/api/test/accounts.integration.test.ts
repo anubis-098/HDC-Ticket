@@ -136,6 +136,30 @@ describe.runIf(enabled)('Accounts, scoped access, presence and images', () => {
       ).status,
     ).toBe(404);
   });
+  it('links signed-in tracking messages and reactions to the correct account', async () => {
+    const headers = { Origin: origin, 'Content-Type': 'application/json' };
+    const login = await fetch(`${base}/user/auth/login`, {
+      method: 'POST', headers, body: JSON.stringify({ username: `roles_${suffix}_2`, password }),
+    });
+    expect(login.status).toBe(200);
+    const cookie = login.headers.get('set-cookie')!.split(';')[0];
+    const requestId = randomUUID();
+    const send = await fetch(`${base}/user/tracking/${departmentId}/tickets/${tickets[0]}/messages`, {
+      method: 'POST', headers: { ...headers, Cookie: cookie }, body: JSON.stringify({ requestId, message: 'Signed-in verification' }),
+    });
+    expect(send.status).toBe(201);
+    const { id } = await send.json();
+    const react = await fetch(`${base}/user/tickets/${tickets[0]}/reaction`, {
+      method: 'PUT', headers: { ...headers, Cookie: cookie }, body: JSON.stringify({ kind: 'LIKE' }),
+    });
+    expect(react.status).toBe(200);
+    const detail = await get(`/tickets/${tickets[0]}`).then((r) => r.json());
+    expect(detail.reactions).toContainEqual(expect.objectContaining({ kind: 'LIKE', user: expect.objectContaining({ id: users[2] }) }));
+    const conversation = await fetch(`${base}/tracking/${departmentId}/tickets/${tickets[0]}/messages`).then((r) => r.json());
+    expect(conversation.messages).toContainEqual(expect.objectContaining({ id, sender: expect.objectContaining({ id: users[2] }) }));
+    await db!.ticketGuestMessage.delete({ where: { id } });
+  });
+
   it('provides department tracking and two-way guest chat without exposing internal data', async () => {
     const root = `${base}/tracking/${departmentId}`;
     const list = await fetch(`${root}/tickets?search=CJL-QA-${suffix}`).then((r) => r.json());
@@ -239,15 +263,16 @@ describe.runIf(enabled)('Accounts, scoped access, presence and images', () => {
     expect(pending.assignee.id).toBe(users[0]);
     expect(pending.events.some((event: { eventType: string }) => event.eventType === 'ASSIGNED')).toBe(true);
     expect((await post(`${path}/transition`, { status: 'SUCCESS', resolution: 'Replaced cable' }, 1)).status).toBe(200);
-    expect((await post(`${path}/transition`, { status: 'IN_PROGRESS' }, 1)).status).toBe(200);
-    expect((await get(path).then((r) => r.json())).resolvedAt).toBeNull();
+    const succeeded = await get(path).then((r) => r.json());
+    expect((await post(`${path}/transition`, { status: 'IN_PROGRESS' }, 1)).status).toBe(409);
     expect((await post(`${path}/transition`, { status: 'CLOSED', resolution: 'Verified connection' }, 1)).status).toBe(403);
-    expect((await post(`${path}/transition`, { status: 'CLOSED' })).status).toBe(409);
-    const closed = await post(`${path}/transition`, { status: 'CLOSED', resolution: 'Verified connection' });
+    const closed = await post(`${path}/transition`, { status: 'CLOSED' });
     expect(closed.status).toBe(200);
     const result = await closed.json();
     expect(result.closedBy.id).toBe(users[0]);
-    expect(result.resolvedAt).toBeTruthy();
+    expect(succeeded.resolvedAt).toBeTruthy();
+    expect(result.resolvedAt).toBe(succeeded.resolvedAt);
+    expect(result.resolution).toBe('Replaced cable');
     expect(result.closedAt).toBeTruthy();
     expect((await post(`${path}/assign`, { assigneeId: users[1] })).status).toBe(409);
   });
@@ -260,7 +285,12 @@ describe.runIf(enabled)('Accounts, scoped access, presence and images', () => {
       role: 'DEPARTMENT',
       password,
     };
-    expect((await post('/accounts', body, 1)).status).toBe(403);
+    expect((await post('/accounts', { ...body, role: 'ADMIN' }, 1)).status).toBe(403);
+    const supportResponse = await post('/accounts', { ...body, employeeId: `QB${employeeId.slice(2)}` }, 1);
+    expect(supportResponse.status).toBe(201);
+    const supportCreated = await supportResponse.json();
+    users.push(supportCreated.id);
+    expect(supportCreated.role).toBe('DEPARTMENT');
     const response = await post('/accounts', body);
     expect(response.status).toBe(201);
     const created = await response.json();

@@ -54,6 +54,8 @@
 .ticket-save-notice { font-size: 13px; color: #218158; margin-bottom: 0; }
 .ticket-tools-column > .team-chat { height: 520px; min-height: 0; max-height: none; }
 .ticket-tools-column > .team-chat .team-chat-feed { flex: 1; min-height: 0; height: 0; overflow-y: auto; }
+.ticket-tools-column > .team-chat .profile-name-trigger,
+.ticket-tools-column > .team-chat .profile-name-trigger:hover { text-decoration: none; }
 @media (max-width: 1050px) { .ticket-workspace-grid { grid-template-columns: 1fr; } }
 @media (max-width: 550px) { .ticket-slip { padding: 16px 14px 22px; } .ticket-slip-fields { grid-template-columns: 1fr; } .ticket-workspace-nav > span { display: none; } .ticket-slip-number h1 { font-size: 22px; } }
 

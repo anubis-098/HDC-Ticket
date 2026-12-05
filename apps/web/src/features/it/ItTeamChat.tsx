@@ -221,7 +221,8 @@ export default function ItTeamChat({ ticketId }: { ticketId?: string }) {
           <p className="it-empty">เริ่มบทสนทนาได้ที่นี่</p>
         )}
         {messages.data?.messages.map((m) => (
-          <ChatMessage key={m.id} id={m.id} name={m.user.fullName} role={m.isGuest ? 'ผู้ใช้แผนก' : undefined} createdAt={m.createdAt} own={m.user.id === ownId}
+          <ChatMessage key={m.id} id={m.id} name={m.user.fullName} role={m.isGuest ? 'ผู้ใช้แผนก' : undefined} createdAt={m.createdAt} own={!m.isGuest && m.user.id === ownId}
+            nameContent={m.isGuest && m.hasProfile ? <Avatar user={m.user} nameOnly coverUrl={m.user.coverId ? imageUrl(m.user.coverId) : undefined} /> : undefined}
             online={m.isGuest ? undefined : (members.data?.find((u) => u.id === m.user.id) ?? m.user).presence === 'ONLINE'}
             mentioned={Boolean(username && m.message.toLowerCase().includes('@' + username.toLowerCase()))}
             avatar={m.isGuest ? undefined : <Avatar user={members.data?.find((u) => u.id === m.user.id) ?? m.user} />}

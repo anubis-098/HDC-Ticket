@@ -16,6 +16,7 @@ import { SubmissionLimiter } from '../public-tickets/submission-limiter';
 import { M365MailService } from '../mail/m365-mail.service';
 import { ItTicketMailService } from '../mail/it-ticket-mail.service';
 import { ItSettingsController } from './it-settings.controller';
+import { UserController, UserImageGuard } from './user.controller';
 
 @Module({
   imports: [ItLiveModule],
@@ -27,6 +28,7 @@ import { ItSettingsController } from './it-settings.controller';
     ItAccountsController,
     ItCategoriesController,
     ItSettingsController,
+    UserController,
   ],
   providers: [
     ChatNotificationsService,
@@ -38,6 +40,7 @@ import { ItSettingsController } from './it-settings.controller';
     ItAccountsService,
     ItCategoriesService,
     ItUploadGuard,
+    UserImageGuard,
   ],
 })
 export class ItModule {}
