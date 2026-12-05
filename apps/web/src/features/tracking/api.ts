@@ -8,6 +8,12 @@ export type TrackingDepartment = {
   unit: string;
   site: string;
 };
+export type TrackingSummary = {
+  department: TrackingDepartment;
+  total: number;
+  completed: number;
+  remaining: number;
+};
 export type TrackingTicket = {
   id: string;
   ticketNumber: string;

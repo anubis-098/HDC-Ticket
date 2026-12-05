@@ -31,6 +31,8 @@
   border-radius: 7px;
   background: white;
 }
+.it-settings-sound-actions { display: flex; flex-wrap: wrap; align-items: center; gap: 12px; margin-top: 16px; }
+.it-settings-sound-actions span { color: #125c40; font-size: .875rem; }
 .it-settings-mail-form {
   display: grid;
   gap: 12px;

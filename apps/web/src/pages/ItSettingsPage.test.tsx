@@ -20,10 +20,13 @@ it('saves notification sounds separately and verifies the configured SMTP relay'
   try {
     render(<QueryClientProvider client={client}><MemoryRouter><ItSettingsPage /></MemoryRouter></QueryClientProvider>);
     fireEvent.change(screen.getByLabelText('Ticket ใหม่'), { target: { value: 'bell' } });
-    expect(readSound('ticket')).toBe('bell');
+    expect(readSound('ticket')).toBe('classic');
     expect(readSound('chat')).toBe('classic');
     fireEvent.click(screen.getByRole('button', { name: 'ลองฟังเสียงTicket ใหม่' }));
     expect(previewSound).toHaveBeenCalledWith('bell');
+    expect(readSound('ticket')).toBe('classic');
+    fireEvent.click(screen.getByRole('button', { name: 'บันทึกเสียงแจ้งเตือน' }));
+    expect(readSound('ticket')).toBe('bell');
     fireEvent.change(await screen.findByLabelText('อีเมลผู้ส่ง'), { target: { value: 'alerts@example.com' } });
     fireEvent.click(screen.getByRole('button', { name: 'บันทึกการตั้งค่า' }));
     expect(await screen.findByText('บันทึกการตั้งค่า SMTP แล้ว')).toBeInTheDocument();
@@ -32,7 +35,7 @@ it('saves notification sounds separately and verifies the configured SMTP relay'
       body: JSON.stringify({ host: 'relay.example.com', port: 25, sender: 'alerts@example.com', active: false }),
     });
     fireEvent.click(await screen.findByRole('button', { name: 'ทดสอบการเชื่อมต่อ' }));
-    expect(await screen.findByRole('status')).toHaveTextContent('เชื่อมต่อ SMTP สำเร็จ');
+    expect(await screen.findByText(/เชื่อมต่อ SMTP สำเร็จ/)).toBeInTheDocument();
     expect(request).toHaveBeenCalledWith('/settings/smtp/verify', { method: 'POST', body: '{}' });
     fireEvent.change(screen.getByLabelText('อีเมลผู้รับทดสอบ'), { target: { value: 'tester@example.com' } });
     fireEvent.click(screen.getByRole('button', { name: 'ส่งอีเมลทดสอบ' }));

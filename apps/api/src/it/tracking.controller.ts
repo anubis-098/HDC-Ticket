@@ -62,6 +62,24 @@ export class TrackingController {
       throw new NotFoundException('ไม่พบงานในแผนกนี้');
   }
 
+  @Get('summary')
+  @Header('Cache-Control', 'no-store')
+  async summary(@Param('departmentId') departmentId: string) {
+    const department = await this.department(departmentId);
+    const counts = await this.db.ticket.groupBy({
+      by: ['status'],
+      where: { departmentId },
+      _count: { _all: true },
+    });
+    let total = 0;
+    let completed = 0;
+    for (const { status, _count } of counts) {
+      total += _count._all;
+      if (status === 'SUCCESS' || status === 'CLOSED') completed += _count._all;
+    }
+    return { department, total, completed, remaining: total - completed };
+  }
+
   @Get('tickets')
   @Header('Cache-Control', 'no-store')
   async list(

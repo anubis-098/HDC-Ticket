@@ -97,6 +97,83 @@
   color: #617991;
   font-size: 13px;
 }
+.tracking-overview {
+  padding: clamp(14px, 2.5vw, 22px);
+  margin-bottom: 16px;
+  border: 1px solid #dbe8f4;
+  border-radius: 18px;
+  background: linear-gradient(135deg, #edf6ff 0%, #f7fbff 55%, #fff 100%);
+  box-shadow: 0 6px 20px #173a6010;
+}
+.tracking-overview-head {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 8px 16px;
+  margin-bottom: 13px;
+}
+.tracking-overview-head p { margin: 0; color: #526b86; font-size: 12px; }
+.tracking-overview-head h2 { margin: 2px 0 0; color: #183657; font-size: clamp(17px, 2vw, 22px); overflow-wrap: anywhere; }
+.tracking-overview-head a {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  color: #0b589d;
+  font-size: 13px;
+  font-weight: 700;
+}
+.tracking-overview-head a:hover { text-decoration: underline; }
+.tracking-overview-metrics {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: clamp(6px, 1.5vw, 12px);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.tracking-overview-stat {
+  --metric-accent: #075ea8;
+  --metric-tint: #e7f3ff;
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr);
+  grid-template-rows: auto auto;
+  column-gap: 12px;
+  padding: clamp(8px, 2vw, 14px);
+  background: #fff;
+  border: 1px solid #dfebf6;
+  border-radius: 12px;
+}
+.tracking-overview-completed { --metric-accent: #14664f; --metric-tint: #e4f6ee; }
+.tracking-overview-remaining { --metric-accent: #865000; --metric-tint: #fff2db; }
+.tracking-overview-icon {
+  grid-row: span 2;
+  align-self: center;
+  display: grid;
+  place-items: center;
+  width: 36px;
+  height: 36px;
+  border-radius: 10px;
+  background: var(--metric-tint);
+  color: var(--metric-accent);
+}
+.tracking-overview-label { color: #52657d; font-size: 12px; }
+.tracking-overview-stat strong {
+  margin: 0;
+  color: var(--metric-accent);
+  font-size: clamp(19px, 3.2vw, 32px);
+  font-weight: 700;
+  line-height: 1.2;
+  font-variant-numeric: tabular-nums;
+  overflow-wrap: anywhere;
+}
+.tracking-overview-error { margin: 10px 0 0; font-size: 13px; color: #9a243d; }
+.tracking-overview-error button { text-decoration: underline; }
+@media (max-width: 560px) {
+  .tracking-overview-stat { grid-template-columns: minmax(0, 1fr); grid-template-rows: auto 1fr auto; gap: 5px; }
+  .tracking-overview-icon { grid-row: auto; width: 28px; height: 28px; }
+  .tracking-overview-icon svg { width: 15px; height: 15px; }
+}
 .tracking-department {
   display: flex;
   align-items: center;

@@ -17,6 +17,7 @@ describe('department tracking', () => {
       if (url.includes('/public/sites')) result = [{ id: 'site', name: 'CDC' }];
       else if (url.includes('/public/business-units')) result = [{ id: 'unit', name: 'Fresh Food' }];
       else if (url.includes('/public/departments')) result = [{ id: 'dep', name: 'Inventory Fresh' }];
+      else if (url.endsWith('/dep/summary')) result = { department, total: 12, completed: 7, remaining: 5 };
       else if (url.includes('/messages')) {
         if (init?.method === 'POST') {
           const body = JSON.parse(init.body as string);
@@ -42,8 +43,13 @@ describe('department tracking', () => {
     fireEvent.change(screen.getByLabelText('แผนก'), { target: { value: 'dep' } });
     fireEvent.click(screen.getByRole('button', { name: 'ดูงานของแผนก' }));
     expect(await screen.findByRole('heading', { name: 'ล่าสุด · เรียงตามวันที่แจ้ง' })).toBeInTheDocument();
+    const overview = await screen.findByRole('region', { name: 'ภาพรวม Ticket ของแผนก' });
+    expect(overview).toHaveTextContent('เปิดทั้งหมด12');
+    expect(overview).toHaveTextContent('สำเร็จ / ปิดแล้ว7');
+    expect(overview).toHaveTextContent('งานคงเหลือ5');
     fireEvent.click(screen.getByRole('button', { name: 'แยกหมวดหมู่' }));
     expect(await screen.findByRole('heading', { name: 'New Task' })).toBeInTheDocument();
+    expect(overview).toHaveTextContent('เปิดทั้งหมด12');
     const headings = screen.getAllByRole('heading', { level: 2 }).map((node) => node.textContent);
     expect(headings.indexOf('New Task')).toBeLessThan(headings.indexOf('Closed'));
     fireEvent.click(await screen.findByRole('link', { name: /CJL-000123/ }));

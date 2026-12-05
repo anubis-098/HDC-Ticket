@@ -2,6 +2,15 @@ export const soundOptions = [
   { id: 'classic', label: 'เสียงเดิม', src: '/sounds/chat-notification.wav' },
   { id: 'bell', label: 'กระดิ่ง', src: '/sounds/notification-bell.wav' },
   { id: 'pulse', label: 'สองจังหวะ', src: '/sounds/notification-pulse.wav' },
+  { id: 'chime', label: 'ระฆังใส', src: '/sounds/notification-chime.wav' },
+  { id: 'breeze', label: 'สายลม', src: '/sounds/notification-breeze.wav' },
+  { id: 'drop', label: 'หยดน้ำ', src: '/sounds/notification-drop.wav' },
+  { id: 'pop', label: 'ป๊อปสั้น', src: '/sounds/notification-pop.wav' },
+  { id: 'rise', label: 'ไล่เสียงขึ้น', src: '/sounds/notification-rise.wav' },
+  { id: 'marimba', label: 'มาริมบา', src: '/sounds/notification-marimba.wav' },
+  { id: 'knock', label: 'เคาะสองครั้ง', src: '/sounds/notification-knock.wav' },
+  { id: 'spark', label: 'ประกาย', src: '/sounds/notification-spark.wav' },
+  { id: 'signal', label: 'สัญญาณสามจังหวะ', src: '/sounds/notification-signal.wav' },
   { id: 'silent', label: 'ปิดเสียง', src: null },
 ] as const;
 

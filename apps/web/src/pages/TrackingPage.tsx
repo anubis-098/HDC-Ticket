@@ -18,6 +18,8 @@ import {
   ClipboardList,
   Copy,
   Check,
+  CircleCheck,
+  Clock3,
 } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { StatusBadge } from '@/features/it/StatusBadge';
@@ -33,6 +35,7 @@ import {
   trackingTicketIsUnread,
   trackingRequest,
   type TrackingDepartment,
+  type TrackingSummary,
   type TrackingDetail,
   type TrackingTicket,
 } from '@/features/tracking/api';
@@ -112,6 +115,11 @@ function TaskList({ departmentId }: { departmentId: string }) {
   const groups = grouped ? statusItems : [{ key: '' as const, label: t('ล่าสุด', "Latest") }];
   const [input, setInput] = useState(search);
   const [pages, setPages] = useState<Record<string, number>>({});
+  const overview = useQuery({
+    queryKey: ['tracking-summary', departmentId],
+    queryFn: () => trackingRequest<TrackingSummary>(`${departmentId}/summary`),
+    refetchInterval: 15_000,
+  });
   const queries = useQueries({ queries: groups.map((item) => ({
     queryKey: ['tracking-list', departmentId, item.key, search, pages[item.key] ?? 1],
     queryFn: () => trackingRequest<{ department: TrackingDepartment; items: TrackingTicket[]; total: number; pageSize: number }>(
@@ -119,9 +127,17 @@ function TaskList({ departmentId }: { departmentId: string }) {
     ),
     refetchInterval: 15_000,
   })) });
-  const first = queries.find((query) => query.data)?.data;
+  const department = overview.data?.department ?? queries.find((query) => query.data)?.data?.department;
   const total = queries.reduce((sum, query) => sum + (query.data?.total ?? 0), 0);
-  const refresh = () => { for (const query of queries) void query.refetch(); };
+  const refresh = () => {
+    void overview.refetch();
+    for (const query of queries) void query.refetch();
+  };
+  const metrics = [
+    { key: 'total', label: t('เปิดทั้งหมด', 'Total opened'), Icon: ClipboardList },
+    { key: 'completed', label: t('สำเร็จ / ปิดแล้ว', 'Completed / closed'), Icon: CircleCheck },
+    { key: 'remaining', label: t('งานคงเหลือ', 'Remaining'), Icon: Clock3 },
+  ] as const;
   function submit(event: FormEvent) {
     event.preventDefault();
     const next = input.trim();
@@ -132,11 +148,27 @@ function TaskList({ departmentId }: { departmentId: string }) {
     setParams(updated);
   }
   return <>
-    <div className="tracking-department">
-      <ClipboardList size={20} />
-      <div><strong>{first?.department.name ?? t('งานของแผนก', "Department tickets")}</strong><small>{first ? `${first.department.site} / ${first.department.unit}` : t('แผนกที่เลือก', "Selected department")}</small></div>
-      <span>{total} {t("งาน", "tickets")}</span><Link to="/track">{t("เปลี่ยนแผนก", "Change department")}</Link>
-    </div>
+    <section className="tracking-overview" aria-label={t('ภาพรวม Ticket ของแผนก', 'Department ticket overview')}>
+      <div className="tracking-overview-head">
+        <div>
+          <p>{department ? `${department.site} / ${department.unit}` : t('แผนกที่เลือก', 'Selected department')}</p>
+          <h2>{department?.name ?? t('งานของแผนก', 'Department tickets')}</h2>
+        </div>
+        <Link to="/track">{t('เปลี่ยนแผนก', 'Change department')} <ArrowLeft size={14} aria-hidden="true" /></Link>
+      </div>
+      <ul className="tracking-overview-metrics" aria-busy={overview.isPending}>
+        {metrics.map(({ key, label, Icon }) => (
+          <li key={key} className={`tracking-overview-stat tracking-overview-${key}`}>
+            <span className="tracking-overview-icon"><Icon size={19} aria-hidden="true" /></span>
+            <span className="tracking-overview-label">{label}</span>
+            <strong>{overview.data ? overview.data[key].toLocaleString(locale) : overview.isPending ? '…' : '—'}</strong>
+          </li>
+        ))}
+      </ul>
+      {overview.isError && <p className="tracking-overview-error" role="alert">
+        {t('โหลดสรุปงานไม่สำเร็จ', 'Could not load the summary.')} <button type="button" onClick={() => void overview.refetch()}>{t('ลองอีกครั้ง', 'Try again')}</button>
+      </p>}
+    </section>
     <section className="tracking-list-panel">
       <div className="tracking-toolbar">
         <form onSubmit={submit}><Search size={17} /><input aria-label={t("ค้นหางาน", "Search tickets")} value={input} maxLength={120} placeholder={t("เลข Ticket / หัวข้อ / ชื่อผู้แจ้ง", "Ticket number / subject / requester")} onChange={(event) => setInput(event.target.value)} /><Button type="submit" variant="outline">{t("ค้นหา", "Search")}</Button></form>

@@ -44,6 +44,9 @@ export default function ItSettingsPage() {
   const [sounds, setSounds] = useState(() => ({
     chat: readSound('chat'), ticket: readSound('ticket'), approval: readSound('approval'),
   }));
+  const [savedSounds, setSavedSounds] = useState(sounds);
+  const [soundSaved, setSoundSaved] = useState(false);
+  const soundChanged = events.some(({ id }) => sounds[id] !== savedSounds[id]);
   const [audioError, setAudioError] = useState('');
   const smtp = useQuery({
     queryKey: smtpKey,
@@ -74,8 +77,8 @@ export default function ItSettingsPage() {
   if (!identity.data) return null;
 
   function changeSound(event: SoundEvent, sound: SoundId) {
-    saveSound(event, sound);
     setSounds((current) => ({ ...current, [event]: sound }));
+    setSoundSaved(false);
     setAudioError('');
   }
 
@@ -86,7 +89,7 @@ export default function ItSettingsPage() {
         <Card>
           <CardHeader>
             <CardTitle><Volume2 size={20} aria-hidden="true" /> เสียงแจ้งเตือน</CardTitle>
-            <p>บันทึกอัตโนมัติบนเบราว์เซอร์นี้</p>
+            <p>ลองฟังเสียงก่อนบันทึก ค่าที่บันทึกใช้กับเบราว์เซอร์นี้</p>
           </CardHeader>
           <CardContent>
             {events.map(({ id, label }) => (
@@ -102,6 +105,16 @@ export default function ItSettingsPage() {
                   }}><Play size={15} aria-hidden="true" /> ลองฟัง</Button>
               </div>
             ))}
+            <div className="it-settings-sound-actions">
+              <Button type="button" disabled={!soundChanged} onClick={() => {
+                events.forEach(({ id }) => {
+                  if (sounds[id] !== savedSounds[id]) saveSound(id, sounds[id]);
+                });
+                setSavedSounds(sounds);
+                setSoundSaved(true);
+              }}>บันทึกเสียงแจ้งเตือน</Button>
+              {soundSaved && <span role="status">บันทึกเสียงแล้ว</span>}
+            </div>
             {audioError && <p role="alert">{audioError}</p>}
           </CardContent>
         </Card>
