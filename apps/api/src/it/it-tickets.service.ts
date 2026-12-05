@@ -1,3 +1,4 @@
+import { readReactionKind, saveTicketReaction } from './ticket-reactions';
 import {
   BadRequestException,
   ConflictException,
@@ -26,6 +27,7 @@ const ticketInclude = {
       username: true,
       role: true,
       avatarId: true,
+      coverId: true,
       presence: true,
     },
   },
@@ -545,6 +547,10 @@ export class ItTicketsService {
       categoryId = category.parentId;
     }
     return { ...ticket, categorySegments, categoryPath: categorySegments.map(({ name }) => name).join(' / ') };
+  }
+
+  react(id: string, user: Actor, body: unknown) {
+    return saveTicketReaction(this.prisma, id, user.id, readReactionKind(body));
   }
 
   async attachment(id: string, user: Actor) {

@@ -180,17 +180,7 @@ export class ItAccountsService {
     if (!['ADMIN', 'SUPPORT', 'DEPARTMENT', 'MANAGER'].includes(String(b.role)))
       throw new BadRequestException('Role ไม่ถูกต้อง');
     const departmentId = typeof b.departmentId === 'string' ? b.departmentId : '';
-    if ((!central || departmentId || b.role === 'DEPARTMENT') && (
-      !/^[0-9a-f-]{36}$/i.test(departmentId) ||
-      !(await this.db.department.findFirst({
-        where: {
-          id: departmentId,
-          isActive: true,
-          businessUnit: { isActive: true, site: { isActive: true } },
-        },
-      }))
-    ))
-      throw new BadRequestException('กรุณาเลือกแผนก');
+    if (!central || departmentId || b.role === 'DEPARTMENT') await this.requireDepartment(departmentId);
     const email = typeof b.email === 'string' ? b.email.trim() : '';
     if (b.role === 'MANAGER' && !email) throw new BadRequestException('บัญชี Manager ต้องระบุอีเมล');
     if (!central && b.role === 'MANAGER' && await this.db.itUser.count({ where: { email: { equals: email, mode: 'insensitive' }, role: 'MANAGER', isActive: true, ...(typeof b.id === 'string' ? { id: { not: b.id } } : {}) } }))
@@ -218,6 +208,31 @@ export class ItAccountsService {
       );
     return username;
   }
+  private async requireDepartment(id: unknown) {
+    if (typeof id !== 'string' || !/^[0-9a-f-]{36}$/i.test(id) ||
+      !(await this.db.department.findFirst({
+        where: { id, isActive: true, businessUnit: { isActive: true, site: { isActive: true } } },
+        select: { id: true },
+      }))) throw new BadRequestException('กรุณาเลือกแผนกที่เปิดใช้งาน');
+    return id;
+  }
+
+  async setDepartment(user: Actor, id: string, body: unknown) {
+    admin(user);
+    const departmentId = await this.requireDepartment(input(body).departmentId);
+    if (centrallyManaged()) {
+      const account = await centralAccounts<CentralAccount>(`/${id}/department`, { departmentId, actorId: user.id });
+      return { departmentId: account.departmentId };
+    }
+    const target = await this.db.itUser.findUnique({ where: { id }, select: { id: true } });
+    if (!target) throw new NotFoundException();
+    return this.db.itUser.update({
+      where: { id },
+      data: { departmentId },
+      select: { departmentId: true },
+    });
+  }
+
   async update(user: Actor, id: string, body: unknown) {
     if (centrallyManaged()) throw new ForbiddenException(accountManagementMessage);
     admin(user);

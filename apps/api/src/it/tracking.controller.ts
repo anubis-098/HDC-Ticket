@@ -147,6 +147,7 @@ export class TrackingController {
               fullName: ticket.assignee.fullName,
               role: ticket.assignee.role,
               avatarId: ticket.assignee.avatarId,
+              coverId: ticket.assignee.coverId,
               presence: ticket.assignee.presence,
             }
           : null,
@@ -158,15 +159,16 @@ export class TrackingController {
     };
   }
 
-  @Get(`${trackingPath}/staff/:staffId/avatar`)
+  @Get(`${trackingPath}/staff/:staffId/:kind`)
   @Header('Cache-Control', 'private, max-age=60')
-  async staffAvatar(
+  async staffImage(
     @Param('departmentId') departmentId: string,
     @Param('staffId') staffId: string,
+    @Param('kind') kind: string,
     @Res() response: ServerResponse,
   ) {
     await this.department(departmentId);
-    if (!uuid.test(staffId)) throw new NotFoundException();
+    if (!uuid.test(staffId) || (kind !== 'avatar' && kind !== 'cover')) throw new NotFoundException();
     const user = await this.db.itUser.findFirst({
       where: {
         id: staffId, isActive: true, role: { in: ['ADMIN', 'SUPPORT'] },
@@ -175,12 +177,16 @@ export class TrackingController {
           { chatMessages: { some: { ticket: { is: { departmentId } } } } },
         ],
       },
-      select: { avatar: { select: { mime: true, data: true } } },
+      select: {
+        avatar: { select: { mime: true, data: true } },
+        cover: { select: { mime: true, data: true } },
+      },
     });
-    if (!user?.avatar) throw new NotFoundException();
+    const image = user?.[kind];
+    if (!image) throw new NotFoundException();
     response.setHeader('X-Content-Type-Options', 'nosniff');
-    response.setHeader('Content-Type', user.avatar.mime);
-    response.end(Buffer.from(user.avatar.data));
+    response.setHeader('Content-Type', image.mime);
+    response.end(Buffer.from(image.data));
   }
 
   @Get(`${trackingPath}/tickets/:ticketId`)
@@ -304,7 +310,7 @@ export class TrackingController {
           id: true,
           message: true,
           createdAt: true,
-          user: { select: { id: true, fullName: true, role: true, avatarId: true, isActive: true, presence: true, lastSeenAt: true } },
+          user: { select: { id: true, fullName: true, role: true, avatarId: true, coverId: true, isActive: true, presence: true, lastSeenAt: true } },
           image: { select: { id: true, mime: true, fileName: true } },
         },
       }),
@@ -327,7 +333,7 @@ export class TrackingController {
         senderName: m.user.fullName,
         staff: m.user.isActive && m.user.role !== 'DEPARTMENT' ? {
           id: m.user.id, fullName: m.user.fullName, role: m.user.role,
-          avatarId: m.user.avatarId, presence: effective(m.user).presence,
+          avatarId: m.user.avatarId, coverId: m.user.coverId, presence: effective(m.user).presence,
         } : null,
         presence: effective(m.user).presence,
         isStaff: m.user.role !== 'DEPARTMENT',

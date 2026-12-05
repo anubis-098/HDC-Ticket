@@ -19,8 +19,8 @@ vi.mock('@/features/chat/sound', () => ({
 vi.mock('./api', () => ({
   trackingRequest: vi.fn(),
   trackingFile: vi.fn(),
-  trackingAvatar: (departmentId: string, staffId: string) =>
-    '/api/v1/tracking/' + departmentId + '/staff/' + staffId + '/avatar',
+  trackingAvatar: (departmentId: string, staffId: string, kind = 'avatar') =>
+    `/api/v1/tracking/${departmentId}/staff/${staffId}/${kind}`,
 }));
 vi.mock('./user-api', () => ({ userRequest: vi.fn() }));
 afterEach(() => {
@@ -149,6 +149,7 @@ it('opens IT and department user profiles with their scoped avatar URLs', async 
             fullName: 'IT Profile',
             role: 'SUPPORT',
             avatarId: 'avatar',
+            coverId: 'cover',
             presence: 'ONLINE',
           },
         },
@@ -185,10 +186,11 @@ it('opens IT and department user profiles with their scoped avatar URLs', async 
   expect(card).toHaveTextContent('IT Profile');
   expect(card).toHaveTextContent('Super Admin');
   expect(card).toHaveTextContent('ONLINE');
-  expect(card.querySelector('img')).toHaveAttribute(
+  expect(card.querySelector('.account-avatar img')).toHaveAttribute(
     'src',
     '/api/v1/tracking/dep/staff/staff-1/avatar',
   );
+  expect(card.querySelector('.profile-hover-cover img')).toHaveAttribute('src', '/api/v1/tracking/dep/staff/staff-1/cover');
   expect(view.container.querySelector('[role="tooltip"]')).toBeNull();
   fireEvent.keyDown(document, { key: 'Escape' });
   expect(screen.queryByRole('tooltip')).not.toBeInTheDocument();

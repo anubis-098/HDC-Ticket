@@ -27,6 +27,7 @@ export function Avatar({
   const tooltipId = useId();
   const src =
     avatarUrl ?? (user.avatarId ? imageUrl(user.avatarId) : undefined);
+  const cover = coverUrl ?? (user.coverId ? imageUrl(user.coverId) : undefined);
   const presence = user.presence ?? 'OFFLINE';
   function cancelClose() {
     clearTimeout(closeTimer.current);
@@ -135,7 +136,7 @@ export function Avatar({
             onMouseEnter={cancelClose}
             onMouseLeave={scheduleClose}
           >
-            <span className="profile-hover-cover" style={coverUrl ? { backgroundImage: `url("${coverUrl}")`, backgroundSize: 'cover', backgroundPosition: 'center' } : undefined} />
+            <span className="profile-hover-cover">{cover && <img src={cover} alt="" />}</span>
             <span className="profile-hover-avatar">
               <span className="account-avatar account-avatar-large">
                 {src ? (

@@ -163,3 +163,5 @@ Existing Ticket users will sign in again after switching. Ticket keeps its Postg
 ### Employee profiles and reactions
 
 The User role shown in Ticket uses the existing `DEPARTMENT` account scope. An Administrator can create it from Ticket or Data Center. IT Support can create User accounts from Ticket after updating the Data Center backend. Docker Compose applies Ticket database migrations before starting the API. User and Administrator accounts can sign in at `/user/profile` with a separate seven-day session. Signed-in users can react to tickets in their assigned department.
+
+Administrators can assign departments on `/it/accounts`. In centrally managed deployments, the Data Center backend must support the department update endpoint. Department changes invalidate the account’s existing central sessions. On sign-in, `/track` opens the assigned department automatically.

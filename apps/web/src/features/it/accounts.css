@@ -574,7 +574,7 @@
 .profile-cover-upload { position: absolute; top: 14px; right: 16px; z-index: 2; display: inline-flex; align-items: center; gap: 7px; padding: 8px 12px; border: 1px solid #ffffff4d; border-radius: 8px; color: #fff; background: #003b675c; cursor: pointer; font-size: 12px; font-weight: 600; backdrop-filter: blur(6px); transition: background .18s ease, transform .18s ease; }
 .profile-cover-upload:hover { background: #003b67a8; transform: translateY(-1px); }
 .profile-cover-upload input { position: absolute; inset: 0; width: 100%; height: 100%; opacity: 0; cursor: pointer; }
-.crop-dialog { width: min(92vw, 720px); max-width: none; border: 0; border-radius: 14px; padding: 0; margin: auto; overflow: hidden; background: #fff; box-shadow: 0 24px 80px #062b4a55; }
+.crop-dialog { width: min(92vw, 720px); max-width: none; max-height: 94dvh; border: 0; border-radius: 14px; padding: 0; margin: auto; overflow: auto; background: #fff; box-shadow: 0 24px 80px #062b4a55; }
 .crop-dialog::backdrop { background: #071c31b8; backdrop-filter: blur(3px); }
 .crop-dialog-card { padding: 20px; }
 .crop-dialog header { display: flex; justify-content: space-between; align-items: flex-start; gap: 16px; }
@@ -583,10 +583,10 @@
 .crop-close { display: grid; place-items: center; width: 32px; height: 32px; border: 0; border-radius: 8px; color: #577087; background: #edf4f8; cursor: pointer; font-size: 22px; line-height: 1; }
 .crop-stage { position: relative; width: 100%; margin: 16px auto; overflow: hidden; border-radius: 10px; background: #0d1b2a; cursor: grab; touch-action: none; }
 .crop-stage:active { cursor: grabbing; }
-.crop-stage img { position: absolute; inset: 0; display: block; width: 100%; height: 100%; object-fit: cover; object-position: center; pointer-events: none; user-select: none; }
+.crop-stage img { position: absolute; top: 50%; left: 50%; display: block; max-width: none; max-height: none; pointer-events: none; user-select: none; }
 .crop-zoom { display: flex; align-items: center; gap: 10px; color: #36536a; font-size: 13px; }
 .crop-zoom input { flex: 1; accent-color: #0077b7; }
-.crop-dialog footer { display: flex; justify-content: flex-end; gap: 8px; margin-top: 18px; }
+.crop-dialog footer { display: flex; flex-wrap: wrap; justify-content: flex-end; gap: 8px; margin-top: 18px; }
 .profile-identity { min-width: 0; flex: 1; }
 .profile-identity h2 { margin: 0; color: #17324d; font-size: 23px; }
 .profile-identity p { margin: 2px 0 9px; color: #75869a; font-size: 13px; }
@@ -670,4 +670,19 @@
   border-color: #fda4af;
   background: #ffe4e6;
   color: #881337;
+}
+.account-department-form {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.account-department-form select {
+  width: 180px;
+  min-height: 34px;
+  padding: 4px 8px;
+  border: 1px solid #dbe4ed;
+  border-radius: 8px;
+  background: #fff;
+  color: inherit;
 }

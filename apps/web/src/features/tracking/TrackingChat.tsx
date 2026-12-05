@@ -281,7 +281,7 @@ export function TrackingChat({
                       ? m.isStaff ? trackingAvatar(departmentId, profile.id) : `${profilePath}/avatar`
                       : undefined
                   }
-                  coverUrl={!m.isStaff && m.sender?.coverId ? `${profilePath}/cover` : undefined}
+                  coverUrl={profile.coverId ? m.isStaff ? trackingAvatar(departmentId, profile.id, 'cover') : `${profilePath}/cover` : undefined}
                 />
               ) : undefined
             }

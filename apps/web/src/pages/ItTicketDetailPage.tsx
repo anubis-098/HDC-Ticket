@@ -91,7 +91,7 @@ export default function ItTicketDetailPage() {
               <div className="ticket-slip-badges"><StatusBadge status={item.status} /></div>
             </header>
             <h2 className="ticket-slip-title">{item.title}</h2>
-            <TicketReactions ticketId={id} reactions={item.reactions} avatarUrl={imageUrl} />
+            <TicketReactions ticketId={id} user={canManage ? identity.data?.user : undefined} reactions={item.reactions} avatarUrl={imageUrl} area="it" />
             {item.approvalStatus && item.approvalStatus !== 'NOT_REQUIRED' && <section style={{ padding: 14, background: '#fff6da', borderRadius: 8 }}><strong>{approvalLabels[item.approvalStatus]}</strong><p>หัวหน้างาน: {item.approverEmail}</p><Link to="/it/approvals">เปิดรายการ Approve</Link></section>}
             <dl className="ticket-slip-fields">
               <div><dt>ผู้แจ้ง</dt><dd>{item.requesterName}</dd></div>

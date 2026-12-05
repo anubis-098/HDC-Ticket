@@ -6,6 +6,7 @@ import {
   HttpCode,
   Param,
   Post,
+  Put,
   Query,
   Req,
   Res,
@@ -114,6 +115,15 @@ export class ItTicketsController {
     const { user } = await this.auth.requireUser(request);
     await this.accounts.room(user, id);
     return this.tickets.detail(id);
+  }
+
+  @Put('tickets/:id/reaction')
+  async react(@Req() request: IncomingMessage, @Param('id') id: string, @Body() body: unknown) {
+    checkItWrite(request);
+    const { user } = await this.auth.requireUser(request);
+    operator(user);
+    await this.accounts.room(user, id);
+    return this.tickets.react(id, user, body);
   }
 
   @Get('ticket-attachments/:id')

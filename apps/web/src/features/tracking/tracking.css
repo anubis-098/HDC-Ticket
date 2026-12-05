@@ -934,11 +934,13 @@
 }
 .tracking-profile-cover {
   width: calc(100% + 26px);
-  height: 42px;
+  height: 72px;
   margin: 0 -13px;
   border-radius: 10px 10px 0 0;
+  overflow: hidden;
   background: linear-gradient(120deg, #004b80, #0093d0 52%, #44b8ce);
 }
+.tracking-profile-cover img { display: block; width: 100%; height: 100%; object-fit: cover; }
 .tracking-profile-avatar {
   display: grid;
   place-items: center;

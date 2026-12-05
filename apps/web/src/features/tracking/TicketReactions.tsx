@@ -3,6 +3,7 @@ import { SmilePlus } from 'lucide-react';
 import { useEffect, useId, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 import { usePublicLanguage } from '@/app/public-language';
+import { request as itRequest } from '@/features/it/api';
 import type { ItUser, TicketReaction, TicketReactionKind } from '@/features/it/types';
 import { userImageUrl, userRequest, useUserSession, userSessionKey } from './user-api';
 import './tracking.css';
@@ -35,8 +36,8 @@ export function useTicketReactions(departmentId: string, ticketIds: string[]) {
   return { user: user?.departmentId === departmentId ? user : undefined, byTicket };
 }
 
-export function TicketReactions({ ticketId, user, reactions = none, avatarUrl = userImageUrl }: {
-  ticketId: string; user?: ItUser; reactions?: TicketReaction[]; avatarUrl?: (id: string) => string;
+export function TicketReactions({ ticketId, user, reactions = none, avatarUrl = userImageUrl, area = 'user' }: {
+  ticketId: string; user?: ItUser; reactions?: TicketReaction[]; avatarUrl?: (id: string) => string; area?: 'user' | 'it';
 }) {
   const { t } = usePublicLanguage();
   const client = useQueryClient();
@@ -47,11 +48,14 @@ export function TicketReactions({ ticketId, user, reactions = none, avatarUrl = 
   const [popup, setPopup] = useState<{ kind: ReactionKind | 'picker'; anchor: HTMLButtonElement; left: number; top: number; above: boolean }>();
   const own = reactions.find((reaction) => reaction.user.id === user?.id)?.kind;
   const save = useMutation({
-    mutationFn: (kind: ReactionKind | null) => userRequest(`/tickets/${ticketId}/reaction`, {
+    mutationFn: (kind: ReactionKind | null) => (area === 'it' ? itRequest : userRequest)(`/tickets/${ticketId}/reaction`, {
       method: 'PUT', body: JSON.stringify({ kind }),
     }),
-    onSuccess: () => client.invalidateQueries({ queryKey: ['user-reactions', user?.id] }),
-    onError: () => { void client.invalidateQueries({ queryKey: userSessionKey }); },
+    onSuccess: () => Promise.all([
+      client.invalidateQueries({ queryKey: ['user-reactions'] }),
+      client.invalidateQueries({ queryKey: ['it', 'ticket', ticketId] }),
+    ]),
+    onError: () => { void client.invalidateQueries({ queryKey: area === 'it' ? ['it-me'] : userSessionKey }); },
   });
   const groups = options.map((option) => ({
     ...option,

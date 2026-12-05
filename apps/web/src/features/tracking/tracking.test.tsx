@@ -9,6 +9,19 @@ const department = { id: 'dep', name: 'Inventory Fresh', unit: 'Fresh Food', sit
 const ticket = { id: 'ticket', ticketNumber: 'CJL-000123', title: 'เครื่องพิมพ์ใช้งานไม่ได้', status: 'NEW_TASK', priority: 'HIGH', requesterName: 'ผู้แจ้งทดสอบ', createdAt: '2026-10-16T01:00:00Z', assignee: null };
 
 describe('department tracking', () => {
+  it('opens the assigned department when a signed-in user visits the tracking home', async () => {
+    vi.stubGlobal('fetch', vi.fn(async (url: string) => {
+      const result = url.endsWith('/user/auth/me')
+        ? { user: { id: 'user', departmentId: 'dep' } }
+        : url.endsWith('/dep/summary') ? { department, total: 0, completed: 0, remaining: 0 }
+        : { department, items: [], total: 0, pageSize: 20 };
+      return new Response(JSON.stringify(result));
+    }));
+    const router = createMemoryRouter(['track', 'track/:departmentId'].map((path) => ({ path, Component: TrackingPage })), { initialEntries: ['/track'] });
+    render(<QueryClientProvider client={new QueryClient()}><RouterProvider router={router} /></QueryClientProvider>);
+    expect(await screen.findByRole('region', { name: 'ภาพรวม Ticket ของแผนก' })).toBeInTheDocument();
+    expect(router.state.location.pathname).toBe('/track/dep');
+  });
   it('selects a department, shows ordered status tables and opens ticket chat', async () => {
     const messages = [{ id: 'first', senderName: 'เจ้าหน้าที่ IT', message: 'กำลังตรวจสอบครับ', isStaff: true, image: null, createdAt: '2026-10-16T01:00:00Z' }];
     const requests: { url: string; body: Record<string, string> }[] = [];

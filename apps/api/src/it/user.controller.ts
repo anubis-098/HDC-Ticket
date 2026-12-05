@@ -7,12 +7,12 @@ import { FileInterceptor } from '@nestjs/platform-express';
 import type { IncomingMessage, ServerResponse } from 'node:http';
 import { PrismaService } from '../prisma/prisma.service';
 import { centrallyManaged } from './data-center-accounts';
-import { ItAccountsService, input } from './it-accounts.service';
+import { ItAccountsService } from './it-accounts.service';
 import { ItAuthService } from './it-auth.service';
 import { checkItWrite } from './it-request';
 import { uuidPattern } from '../public-tickets/ticket-input';
 
-const reactions = ['LIKE', 'LOVE', 'HAHA', 'WOW', 'SAD', 'THANKS'];
+import { readReactionKind, saveTicketReaction } from './ticket-reactions';
 
 @Injectable()
 export class UserImageGuard implements CanActivate {
@@ -83,8 +83,12 @@ export class UserController {
       id, mime: { in: ['image/jpeg', 'image/png', 'image/webp'] },
       OR: [
         { ownerId: user.id },
-        ...(user.departmentId ? [{ owner: { isActive: true, role: 'DEPARTMENT' as const, departmentId: user.departmentId,
-          OR: [{ avatarId: id }, { coverId: id }] } }] : []),
+        ...(user.departmentId ? [
+          { owner: { isActive: true, role: 'DEPARTMENT' as const, departmentId: user.departmentId,
+            OR: [{ avatarId: id }, { coverId: id }] } },
+          { owner: { isActive: true, role: { in: ['ADMIN' as const, 'SUPPORT' as const] }, avatarId: id,
+            reactions: { some: { ticket: { departmentId: user.departmentId } } } } },
+        ] : []),
       ],
     } });
     if (!image) throw new NotFoundException();
@@ -104,7 +108,11 @@ export class UserController {
       select: {
         id: true,
         reactions: {
-          where: { OR: [{ userId: user.id }, { user: { isActive: true, role: 'DEPARTMENT', departmentId: user.departmentId } }] },
+          where: { OR: [
+            { userId: user.id },
+            { user: { isActive: true, role: 'DEPARTMENT', departmentId: user.departmentId } },
+            { user: { isActive: true, role: { in: ['ADMIN', 'SUPPORT'] } } },
+          ] },
           orderBy: { userId: 'asc' },
           select: { kind: true, user: { select: { id: true, fullName: true, avatarId: true, coverId: true, presence: true, profileBio: true } } },
         },
@@ -117,14 +125,9 @@ export class UserController {
   async react(@Req() req: IncomingMessage, @Param('id', new ParseUUIDPipe()) ticketId: string, @Body() body: unknown) {
     checkItWrite(req);
     const { user } = await this.auth.requireUser(req, true);
-    const { kind } = input(body);
-    if (kind !== null && (typeof kind !== 'string' || !reactions.includes(kind)))
-      throw new BadRequestException('Reaction ไม่ถูกต้อง');
+    const kind = readReactionKind(body);
     if (!user.departmentId || !await this.db.ticket.findFirst({ where: { id: ticketId, departmentId: user.departmentId }, select: { id: true } }))
       throw new NotFoundException('ไม่พบ Ticket ในแผนกของคุณ');
-    const key = { ticketId, userId: user.id };
-    if (kind === null) await this.db.ticketReaction.deleteMany({ where: key });
-    else await this.db.ticketReaction.upsert({ where: { ticketId_userId: key }, create: { ...key, kind }, update: { kind } });
-    return { kind };
+    return saveTicketReaction(this.db, ticketId, user.id, kind);
   }
 }

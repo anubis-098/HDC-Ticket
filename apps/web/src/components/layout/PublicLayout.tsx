@@ -10,6 +10,7 @@ export function PublicLayout() {
   const isUserProfile = /^\/user\/profile\/?$/i.test(pathname);
   const isStaffLogin = /^\/it\/login\/?$/i.test(pathname);
   const isTracking = /^\/track(?:\/|$)/i.test(pathname);
+  const isReport = /^\/report(?:\/|$)/i.test(pathname);
   const [language, setLanguage] = useState(readPublicLanguage);
   const copy = landingCopy[language];
 
@@ -54,7 +55,7 @@ export function PublicLayout() {
             <Link to="/it/login">
               <span>
                 {copy.staff}{' '}
-                {!isLanding && !isUserProfile && !isStaffLogin && !isTracking && (
+                {!isLanding && !isUserProfile && !isStaffLogin && !isTracking && !isReport && (
                   <span className="desktop-label">| เข้าสู่ระบบ</span>
                 )}
               </span>

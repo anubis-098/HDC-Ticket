@@ -66,13 +66,27 @@ describe('Account and chat UI', () => {
       : path === '/accounts/admin/email-notifications' ? { emailNotifications: true } : []);
     mount(<ItAccountsPage />, true);
     expect(await screen.findByText('central@example.com')).toBeInTheDocument();
-    expect(screen.getByText(/บัญชีใหม่จะบันทึกใน HDC Data Center/)).toBeInTheDocument();
+    expect(screen.getByText(/บัญชีและแผนกจะบันทึกใน HDC Data Center/)).toBeInTheDocument();
     expect(screen.getByRole('button', { name: 'สร้าง Account' })).toBeEnabled();
     expect(screen.queryByRole('button', { name: 'แก้ไข' })).not.toBeInTheDocument();
     const preference = screen.getByRole('checkbox', { name: 'แจ้งเตือนทางอีเมลให้ Test Admin' });
     expect(preference).toBeEnabled();
     fireEvent.click(preference);
     await waitFor(() => expect(preference).toBeChecked());
+  });
+  it('assigns a department to a centrally managed account', async () => {
+    vi.mocked(api.request).mockImplementation(async (path) => {
+      if (path === '/departments') return [{ id: 'dep', name: 'IT Support', businessUnit: { name: 'Support', site: { name: 'CDC' } } }];
+      if (path === '/accounts') return [user];
+      if (path === '/accounts/admin/department') return { departmentId: 'dep' };
+      return [];
+    });
+    mount(<ItAccountsPage />, true);
+    await screen.findByRole('option', { name: 'CDC · Support · IT Support' });
+    fireEvent.change(screen.getByRole('combobox', { name: 'แผนกของ Test Admin' }), { target: { value: 'dep' } });
+    fireEvent.click(screen.getByRole('button', { name: 'บันทึก' }));
+    expect(await screen.findByText('บันทึกแผนกแล้ว')).toBeInTheDocument();
+    expect(api.request).toHaveBeenCalledWith('/accounts/admin/department', { method: 'POST', body: JSON.stringify({ departmentId: 'dep' }) });
   });
   it('saves an email notification checkbox without editing the account profile', async () => {
     vi.mocked(api.request).mockImplementation(async (path) => {

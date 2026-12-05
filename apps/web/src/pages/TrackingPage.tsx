@@ -6,6 +6,7 @@ import { useState, type CSSProperties, type FormEvent, type FocusEvent, type Mou
 import { useQueries, useQuery } from '@tanstack/react-query';
 import {
   Link,
+  Navigate,
   useNavigate,
   useParams,
   useSearchParams,
@@ -100,7 +101,7 @@ function TrackingAssignee({
   return <span className="tracking-assignee" tabIndex={0} onMouseEnter={position} onFocus={position}>
     <span className="tracking-assignee-name">{assignee.fullName}</span>
     <span className="tracking-profile-hover" role="tooltip" style={style}>
-      <span className="tracking-profile-cover" />
+      <span className="tracking-profile-cover">{assignee.id && assignee.coverId && <img src={trackingAvatar(departmentId, assignee.id, 'cover')} alt="" />}</span>
       <span className="tracking-profile-avatar">{assignee.avatarId && avatar ? <img src={avatar} alt="" /> : assignee.fullName.slice(0, 1)}</span>
       <strong>{assignee.fullName}</strong>
       <small>{role}</small>
@@ -341,8 +342,10 @@ export default function TrackingPage() {
   const { departmentId, ticketId } = useParams();
   const [params] = useSearchParams();
   const session = useUserSession();
-  const selectedDepartment = departmentId ?? (params.has('choose') ? undefined : session.data?.user?.departmentId);
   const navigate = useNavigate();
+  const canAutoSelect = !departmentId && !params.has('choose');
+  const accountDepartment = session.data?.user?.departmentId;
+  if (canAutoSelect && accountDepartment) return <Navigate to={`/track/${accountDepartment}`} replace />;
   return (
     <div className="tracking-page">
       <div className="tracking-head">
@@ -368,17 +371,19 @@ export default function TrackingPage() {
         </Button>
         </div>
       </div>
-      {!selectedDepartment ? (
+      {canAutoSelect && session.isPending ? (
+        <p className="tracking-empty" role="status">{t('กำลังตรวจสอบแผนก…', 'Checking your department…')}</p>
+      ) : !departmentId ? (
         <DepartmentPicker onChoose={(id) => navigate(`/track/${id}`)} />
       ) : ticketId ? (
       <TaskDetail
           key={ticketId}
-          departmentId={selectedDepartment}
+          departmentId={departmentId}
           ticketId={ticketId}
           accountId={session.data?.user?.id}
         />
       ) : (
-        <TaskList key={selectedDepartment} departmentId={selectedDepartment} />
+        <TaskList key={departmentId} departmentId={departmentId} />
       )}
     </div>
   );

@@ -5,6 +5,7 @@ import { Button } from '@/components/ui/button';
 import { request, me } from '@/features/it/api';
 import { Avatar } from '@/features/it/AccountProfile';
 import { type ItUser, roleLabel } from '@/features/it/types';
+import { userSessionKey } from '@/features/tracking/user-api';
 
 type Department = {
   id: string;
@@ -48,6 +49,30 @@ export default function ItAccountsPage() {
   const [resetId, setResetId] = useState('');
   const [newPassword, setNewPassword] = useState('');
   const [savingEmailPreference, setSavingEmailPreference] = useState(false);
+  const [savingDepartment, setSavingDepartment] = useState<string | null>(null);
+  async function saveDepartment(event: React.FormEvent<HTMLFormElement>, account: ItUser) {
+    event.preventDefault();
+    if (!isAdmin || savingDepartment) return;
+    const departmentId = new FormData(event.currentTarget).get('departmentId');
+    if (typeof departmentId !== 'string' || !departmentId || departmentId === account.departmentId) return;
+    setSavingDepartment(account.id);
+    setMessage('');
+    try {
+      const result = await request<{ departmentId: string }>(`/accounts/${account.id}/department`, {
+        method: 'POST',
+        body: JSON.stringify({ departmentId }),
+      });
+      client.setQueryData<ItUser[]>(['it', 'accounts'], (accounts) =>
+        accounts?.map((row) => row.id === account.id ? { ...row, ...result } : row),
+      );
+      void client.invalidateQueries({ queryKey: userSessionKey });
+      setMessage('บันทึกแผนกแล้ว');
+    } catch (e) {
+      setMessage((e as Error).message);
+    } finally {
+      setSavingDepartment(null);
+    }
+  }
   async function saveEmailPreference(id: string, enabled: boolean) {
     if (!isAdmin || savingEmailPreference) return;
     setSavingEmailPreference(true);
@@ -112,7 +137,7 @@ export default function ItAccountsPage() {
         <div>
           <span className="it-overline">ACCESS MANAGEMENT</span>
           <h1>Account</h1>
-          <p>{createsUsersOnly ? 'สร้างบัญชี User สำหรับพนักงาน' : central ? 'บัญชีใหม่จะบันทึกใน HDC Data Center แก้ไขบัญชีเดิมและรหัสผ่านได้ที่ Data Center' : 'จัดการบัญชีและสิทธิ์การใช้งาน'}</p>
+          <p>{createsUsersOnly ? 'สร้างบัญชี User สำหรับพนักงาน' : central ? 'บัญชีและแผนกจะบันทึกใน HDC Data Center แก้ไขข้อมูลบัญชีอื่นและรหัสผ่านได้ที่ Data Center' : 'จัดการบัญชีและสิทธิ์การใช้งาน'}</p>
         </div>
         {canCreate && <Button
           onClick={() => {
@@ -324,6 +349,7 @@ export default function ItAccountsPage() {
               <th>รหัสพนักงาน</th>
               <th>Username</th>
               <th>Role</th>
+              <th>แผนก</th>
               <th>สถานะ</th>
               {!central && <th>จัดการ</th>}
               <th>แจ้งเตือนทางอีเมล</th>
@@ -344,6 +370,22 @@ export default function ItAccountsPage() {
                 <td>{u.employeeId || '—'}</td>
                 <td>{u.username}</td>
                 <td>{roleLabel[u.role]}</td>
+                <td>
+                  {isAdmin ? <form key={`${u.departmentId ?? ''}:${Boolean(departments.data)}`} className="account-department-form" onSubmit={(event) => void saveDepartment(event, u)}>
+                    <select name="departmentId" aria-label={`แผนกของ ${u.fullName}`}
+                      defaultValue={u.departmentId ?? ''} required disabled={!departments.data || Boolean(savingDepartment)}>
+                      <option value="" disabled>เลือกแผนก</option>
+                      {u.departmentId && !departments.data?.some((d) => d.id === u.departmentId) &&
+                        <option value={u.departmentId} disabled>แผนกเดิมไม่พร้อมใช้งาน</option>}
+                      {departments.data?.map((d) => (
+                        <option key={d.id} value={d.id}>{d.businessUnit.site.name} · {d.businessUnit.name} · {d.name}</option>
+                      ))}
+                    </select>
+                    <Button type="submit" variant="outline" disabled={!departments.data || Boolean(savingDepartment)}>
+                      {savingDepartment === u.id ? 'กำลังบันทึก…' : 'บันทึก'}
+                    </Button>
+                  </form> : departments.data?.find((d) => d.id === u.departmentId)?.name ?? '—'}
+                </td>
                 <td>{u.isActive ? 'เปิดใช้งาน' : 'ปิดใช้งาน'}</td>
                 {!central && <td>
                   <button

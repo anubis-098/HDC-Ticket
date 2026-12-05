@@ -27,6 +27,7 @@ export type TrackingTicket = {
     fullName: string;
     role?: 'SUPPORT' | 'ADMIN';
     avatarId?: string | null;
+    coverId?: string | null;
     presence?: string;
   } | null;
   hasStatusUpdate?: boolean;
@@ -48,7 +49,7 @@ export type TrackingDetail = TrackingTicket & {
   attachments: { id: string; fileName: string; mime: string; size: number }[];
 };
 export type TrackingMessage = {
-  staff?: { id: string; fullName: string; role: 'ADMIN' | 'SUPPORT'; avatarId: string | null; presence: string } | null;
+  staff?: { id: string; fullName: string; role: 'ADMIN' | 'SUPPORT'; avatarId: string | null; coverId?: string | null; presence: string } | null;
   sender?: Pick<import('@/features/it/types').ItUser, 'id' | 'fullName' | 'role' | 'avatarId' | 'coverId' | 'profileBio' | 'presence'> | null;
   presence?: string;
   id: string;
@@ -90,8 +91,8 @@ export function trackingFile(
 ) {
   return `/api/v1/tracking/${encodeURIComponent(departmentId)}/tickets/${encodeURIComponent(ticketId)}/files/${encodeURIComponent(id)}?kind=${kind}`;
 }
-export function trackingAvatar(departmentId: string, staffId: string) {
-  return `/api/v1/tracking/${encodeURIComponent(departmentId)}/staff/${encodeURIComponent(staffId)}/avatar`;
+export function trackingAvatar(departmentId: string, staffId: string, kind: 'avatar' | 'cover' = 'avatar') {
+  return `/api/v1/tracking/${encodeURIComponent(departmentId)}/staff/${encodeURIComponent(staffId)}/${kind}`;
 }
 function seenStorageKey(departmentId: string) {
   return `tracking-seen:${departmentId}`;

@@ -35,13 +35,14 @@ export async function centralAccounts<T>(endpoint = '', body?: Record<string, un
       redirect: 'error',
       signal: AbortSignal.timeout(5000),
     });
-    if (body && endpoint === '') {
+    if (body && (endpoint === '' || endpoint.endsWith('/department'))) {
+      const action = endpoint === '' ? 'สร้างบัญชี' : 'กำหนดแผนก';
       if ([403, 409, 422].includes(response.status)) {
         const result = await response.json() as { detail?: string };
-        throw new HttpException(result.detail ?? 'สร้างบัญชีใน HDC Data Center ไม่สำเร็จ', response.status);
+        throw new HttpException(result.detail ?? `${action}ใน HDC Data Center ไม่สำเร็จ`, response.status);
       }
       if (response.status === 404 || response.status === 405)
-        throw new ServiceUnavailableException('กรุณาอัปเดต HDC Data Center ให้รองรับการสร้างบัญชีจาก Ticket');
+        throw new ServiceUnavailableException(`กรุณาอัปเดต HDC Data Center ให้รองรับการ${action}จาก Ticket`);
     }
     if ((endpoint === '/login' && response.status === 401) || response.status === 404) {
       throw new UnauthorizedException("ชื่อผู้ใช้หรือรหัสผ่านไม่ถูกต้อง หรือบัญชีหมดสิทธิ์");
