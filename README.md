@@ -74,7 +74,7 @@ IT Team Chat is restricted to Administrator and Super Admin accounts. Task Chat 
 - Administrator (`ADMIN`) manages accounts, roles, passwords and all task actions. Task deletion requires typing the ticket reference and permanently removes its events and chat.
 - Super Admin retains database value `SUPPORT` for backward compatibility. It manages tasks but cannot close/delete them, manage accounts or reset another user's password.
 - Department (`DEPARTMENT`) views dashboards, tasks and chat for its assigned department only. The API enforces this scope, including images.
-- New accounts use the employee code (`TH000000`) as login name. Name, department, role and initial password (10–128 characters) are required; email is optional. Employee codes are unique. Existing `itadmin` remains valid.
+- New accounts use the employee code (`TH000000`) as login name. Name, department, role and initial password (5–128 characters) are required; email is optional. Employee codes are unique. Existing `itadmin` remains valid.
 - Profile avatars, names and Online/Away/Offline preferences are persisted. Visible tabs heartbeat every 30 seconds; after 90 seconds without heartbeat the account displays Offline. Dashboard avatars show online Super Admin accounts.
 - Password changes revoke all sessions. Account edits revoke the target account's sessions. Self-demotion/deactivation is rejected. Production requires HTTPS and secure cookies.
 
@@ -117,6 +117,8 @@ Docker Desktop verification subsequently succeeded on 2026-10-14: both images bu
 IT workspace verification on 2026-10-15: Docker images built, the IT migration applied, and the local stack ran healthy on port 8083. The IT integration suite passed login/session protection, assignment, all five states, required pending/resolution fields, audit events and logout. API tests passed 22 cases and frontend tests passed 9 cases inside Docker. The login page was visually checked in Chrome. Dashboard/Task responsive visual review, full accessibility review, HTTPS deployment and backup/restore remain outstanding.
 
 ## Shared chat and notifications
+
+Administrators can configure Ticket email rules under **ตั้งค่าเว็บไซต์ → อีเมลแจ้งเตือน Ticket**. By default, unclaimed work is emailed to IT after 10 minutes from the time it becomes available to claim. Approval requests go to the assigned manager and approved requests go to IT, both on the next one-minute scan by default. Each rule has an independent switch and delay. Existing approval requests that used the previous immediate-send path are excluded from the new approval queue.
 
 IT and public case tracking share the chat header, message bubbles, image viewer and sound controls. Guest messages sent in this browser are placed on the right; sender names are display names, not authenticated identities. Online IT status uses account heartbeats (90-second expiry). Public viewers send a case heartbeat every 25 seconds while visible; the IT header shows the number of active guest browsers in that case (75-second expiry, in-memory for the current single API instance).
 

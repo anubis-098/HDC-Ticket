@@ -52,8 +52,8 @@ export function effective<
   };
 }
 function password(value: unknown) {
-  if (typeof value !== 'string' || value.length < 10 || value.length > 128)
-    throw new BadRequestException('รหัสผ่านต้องมี 10–128 ตัวอักษร');
+  if (typeof value !== 'string' || value.length < 5 || value.length > 128)
+    throw new BadRequestException('รหัสผ่านต้องมี 5–128 ตัวอักษร');
   return value;
 }
 

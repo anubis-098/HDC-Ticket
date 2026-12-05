@@ -41,7 +41,7 @@
 }
 .it-settings-mail-form label { display: grid; gap: 5px; }
 .it-settings-mail-form select,
-.it-settings-mail-form input[type='email'] {
+.it-settings-mail-form input:is([type='email'], [type='number']) {
   min-height: 38px;
   width: 100%;
   padding-inline: 9px;
@@ -50,6 +50,9 @@
   background: white;
 }
 .it-settings-mail-form .it-settings-mail-toggle { display: flex; align-items: center; gap: 8px; }
+.it-settings-mail-rule { display: grid; gap: 8px; padding: 10px 12px; border: 1px solid #dbe6f0; border-radius: 8px; }
+.it-settings-mail-rule legend { padding-inline: 4px; font-weight: 650; }
+.it-settings-mail-rule .it-settings-note { margin: 0; }
 .it-settings-mail-actions { display: flex; flex-wrap: wrap; gap: 8px; }
 .it-settings-test-mail { margin-top: 16px; border-top: 1px solid #e6edf4; }
 .it-settings-note { margin-top: 10px; }

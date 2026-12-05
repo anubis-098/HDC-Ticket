@@ -280,10 +280,6 @@ export class PublicTicketsService {
         const email = helpdeskEmail('receipt', { ...details, path: '/track' });
         void this.mail.send(ticket.requesterEmail, email.subject, email.text, email.html);
       }
-      if (ticket.approvalStatus === 'PENDING' && ticket.approverEmail) {
-        const email = helpdeskEmail('approval', { ...details, path: '/it/approvals' });
-        void this.mail.send(ticket.approverEmail, email.subject, email.text, email.html);
-      }
       return this.receipt(ticket, hash);
     } catch (error) {
       if (

@@ -7,6 +7,7 @@ import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { previewSound } from '@/features/chat/sound';
 import { readSound, saveSound, soundOptions, type SoundEvent, type SoundId } from '@/features/chat/sound-preferences';
 import { me, request } from '@/features/it/api';
+import { TicketMailSettings } from '@/features/it/TicketMailSettings';
 import './it-settings.css';
 
 const events: { id: SoundEvent; label: string }[] = [
@@ -203,6 +204,7 @@ export default function ItSettingsPage() {
             )}
           </CardContent>
         </Card>}
+        {isAdmin && <TicketMailSettings />}
       </div>
     </div>
   );

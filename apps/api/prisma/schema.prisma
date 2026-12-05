@@ -97,6 +97,18 @@ model SmtpSetting {
   @@map("smtp_settings")
 }
 
+model TicketMailSetting {
+  id                    Int     @id
+  unclaimedEnabled      Boolean @default(true) @map("unclaimed_enabled")
+  unclaimedMinutes      Int     @default(10) @map("unclaimed_minutes")
+  approvalEnabled       Boolean @default(true) @map("approval_enabled")
+  approvalMinutes       Int     @default(0) @map("approval_minutes")
+  approvedEnabled       Boolean @default(true) @map("approved_enabled")
+  approvedMinutes       Int     @default(0) @map("approved_minutes")
+
+  @@map("ticket_mail_settings")
+}
+
 model ItUser {
   emailNotifications Boolean @default(false) @map("email_notifications")
   id           String      @id @default(uuid()) @db.Uuid
@@ -222,6 +234,8 @@ model Ticket {
   unclaimedMailNextAt DateTime? @map("unclaimed_mail_next_at") @db.Timestamptz(3)
   approvedMailSentAt DateTime? @map("approved_mail_sent_at") @db.Timestamptz(3)
   approvedMailNextAt DateTime? @map("approved_mail_next_at") @db.Timestamptz(3)
+  approvalRequestMailSentAt DateTime? @map("approval_request_mail_sent_at") @db.Timestamptz(3)
+  approvalRequestMailNextAt DateTime? @map("approval_request_mail_next_at") @db.Timestamptz(3)
   approvalStatus String @default("NOT_REQUIRED") @map("approval_status") @db.VarChar(30)
   approverId String? @map("approver_id") @db.Uuid
   approverEmail String? @map("approver_email") @db.VarChar(254)

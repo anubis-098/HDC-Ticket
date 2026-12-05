@@ -270,7 +270,7 @@ export default function ItAccountsPage() {
                 <input
                   required
                   type="password"
-                  minLength={central ? 12 : 10}
+                  minLength={5}
                   maxLength={central ? 200 : 128}
                   autoComplete="new-password"
                   value={form.password}
@@ -278,7 +278,7 @@ export default function ItAccountsPage() {
                     setForm({ ...form, password: e.target.value })
                   }
                 />
-                <small>{central ? '12–200' : '10–128'} ตัวอักษร · เข้าสู่ระบบด้วย Username</small>
+                <small>{central ? '5–200' : '5–128'} ตัวอักษร · เข้าสู่ระบบด้วย Username</small>
               </label>
             )}
             {editing && (
@@ -319,7 +319,7 @@ export default function ItAccountsPage() {
             <input
               required
               type="password"
-              minLength={10}
+              minLength={5}
               maxLength={128}
               autoComplete="new-password"
               value={newPassword}

@@ -122,7 +122,7 @@ describe('Account and chat UI', () => {
     ).toBeInTheDocument();
     expect(screen.getByLabelText(/รหัสผ่านเริ่มต้น/)).toHaveAttribute(
       'minlength',
-      '10',
+      '5',
     );
   });
   it('does not fetch accounts for Department users', async () => {

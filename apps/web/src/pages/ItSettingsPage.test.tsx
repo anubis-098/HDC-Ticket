@@ -11,7 +11,10 @@ vi.mock('@/features/chat/sound', () => ({ previewSound }));
 
 it('saves notification sounds separately and verifies the configured SMTP relay', async () => {
   previewSound.mockResolvedValue(undefined);
-  request.mockImplementation(async (path: string) => path.endsWith('/verify')
+  const policy = { unclaimedEnabled: true, unclaimedMinutes: 10, approvalEnabled: true, approvalMinutes: 0, approvedEnabled: true, approvedMinutes: 0 };
+  request.mockImplementation(async (path: string, init?: RequestInit) => path.endsWith('/ticket-mail')
+    ? init?.body ? JSON.parse(String(init.body)) : policy
+    : path.endsWith('/verify')
     ? { ok: true, code: 'CONNECTED' }
     : path.endsWith('/test-email') ? { ok: true, code: 'ACCEPTED' }
     : { active: false, configured: true, host: 'relay.example.com', port: 25, sender: 'helpdesk@example.com', allowedHosts: ['relay.example.com'], allowedPorts: [25] });
@@ -42,6 +45,13 @@ it('saves notification sounds separately and verifies the configured SMTP relay'
     expect(await screen.findByText(/SMTP relay รับอีเมลทดสอบแล้ว/)).toBeInTheDocument();
     expect(request).toHaveBeenCalledWith('/settings/smtp/test-email', {
       method: 'POST', body: JSON.stringify({ recipient: 'tester@example.com', audience: 'it' }),
+    });
+    fireEvent.change(screen.getByLabelText('จำนวนนาทีสำหรับแจ้ง IT เมื่องานยังไม่มีคนรับ'), { target: { value: '20' } });
+    fireEvent.change(screen.getByLabelText('จำนวนนาทีสำหรับแจ้งหัวหน้าเมื่องานรออนุมัติ'), { target: { value: '5' } });
+    fireEvent.click(screen.getByRole('button', { name: 'บันทึกเงื่อนไขอีเมล' }));
+    expect(await screen.findByText('บันทึกเงื่อนไขอีเมลแล้ว')).toBeInTheDocument();
+    expect(request).toHaveBeenCalledWith('/settings/ticket-mail', {
+      method: 'PUT', body: JSON.stringify({ ...policy, unclaimedMinutes: 20, approvalMinutes: 5 }),
     });
   } finally {
     localStorage.removeItem('helpdesk-sound-ticket');

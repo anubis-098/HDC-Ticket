@@ -1,7 +1,7 @@
 type EmailKind = 'unclaimed' | 'approved' | 'approval' | 'receipt' | 'decision';
 
 const copy = {
-  unclaimed: { audience: 'IT SUPPORT', badge: 'รอผู้รับงาน', title: 'Ticket ยังไม่มีผู้รับงาน', intro: 'งานพร้อมให้รับมาแล้วอย่างน้อย 10 นาที กรุณาตรวจสอบและรับงานในระบบ Helpdesk', action: 'เปิด Ticket', tint: '#fff3df', accent: '#854b00' },
+  unclaimed: { audience: 'IT SUPPORT', badge: 'รอผู้รับงาน', title: 'Ticket ยังไม่มีผู้รับงาน', intro: 'งานพร้อมให้รับแล้ว กรุณาตรวจสอบและรับงานในระบบ Helpdesk', action: 'เปิด Ticket', tint: '#fff3df', accent: '#854b00' },
   approved: { audience: 'IT SUPPORT', badge: 'อนุมัติแล้ว', title: 'Ticket พร้อมให้ IT รับงาน', intro: 'หัวหน้าอนุมัติคำขอแล้ว ทีม IT สามารถเข้ารับงานในระบบ Helpdesk ได้', action: 'เปิด Ticket', tint: '#e7f6ee', accent: '#156046' },
   approval: { audience: 'MANAGER', badge: 'รออนุมัติ', title: 'มี Ticket รอการอนุมัติ', intro: 'กรุณาตรวจสอบรายละเอียดและบันทึกผลการพิจารณาในระบบ Helpdesk', action: 'ไปหน้ารออนุมัติ', tint: '#fff3df', accent: '#854b00' },
   receipt: { audience: 'REQUESTER', badge: 'รับเรื่องแล้ว', title: 'ได้รับแจ้งปัญหาของคุณแล้ว', intro: 'เก็บเลข Ticket นี้ไว้ตรวจสอบสถานะหรือใช้ติดต่อเจ้าหน้าที่ IT', action: 'ติดตาม Ticket', tint: '#e8f3ff', accent: '#0055a3' },
@@ -29,8 +29,12 @@ export function helpdeskEmail(kind: EmailKind, options: {
   detail?: string;
   path?: string;
   test?: boolean;
+  waitMinutes?: number;
 }) {
-  const { audience, badge, title, intro, action, tint, accent } = copy[kind];
+  const { audience, badge, title, intro: defaultIntro, action, tint, accent } = copy[kind];
+  const intro = kind === 'unclaimed' && options.waitMinutes !== undefined
+    ? `งานพร้อมให้รับมาแล้วอย่างน้อย ${options.waitMinutes} นาที กรุณาตรวจสอบและรับงานในระบบ Helpdesk`
+    : defaultIntro;
   const { ticketNumber, ticketTitle, detail, test } = options;
   const url = actionUrl(options.path);
   const text = [
